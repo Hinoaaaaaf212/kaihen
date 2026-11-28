@@ -7,7 +7,7 @@
 #include "../../layeredfs/tail_image.hpp"
 #include "../../layeredfs/stage_tail.hpp"
 #include "../../layeredfs/install_hooks.hpp"
-#include "../../layeredfs/nca_signature_patch.hpp"
+#include "../../layeredfs/signature_patches.hpp"
 #include "../../layeredfs/resident_image.hpp"
 #include "../../layeredfs/codefs_hooks.hpp"
 #include "../../layeredfs/fs_sd_capture.hpp"
@@ -81,8 +81,9 @@ class LayeredFsInstallation {
     /// Turns signature patches on for this installation: the resident is
     /// staged with its part enabled. Call it before stageMapped().
     void requestSignaturePatches() { signature_patches_requested_ = true; }
-    /// Patches FS's NCA header signature check, once forwarding is active.
-    /// A failure changes nothing in FS and leaves LayeredFS as it is.
+    /// Patches FS's signature checks and hooks its NCA reader
+    /// (signature_patches.hpp), once forwarding is active. A failure
+    /// leaves FS's code and LayeredFS as they were.
     Result installSignaturePatches();
     Result pulse();
     const LayeredFsInstallPlan* plan() const;
@@ -148,7 +149,7 @@ class LayeredFsInstallation {
     LayeredFs::MappedHooks mapped_hooks_ = {};
     LayeredFs::OpenHooks open_hooks_ = {};
     LayeredFs::CodeFsHooks codefs_hooks_ = {};
-    LayeredFs::NcaSignaturePatches signature_patches_ = {};
+    LayeredFs::SignaturePatches signature_patches_ = {};
     bool signature_patches_requested_ = false;
     FsFileSystem sd_ = {};
     /// The tables of the embedded tail and built-in resident images.

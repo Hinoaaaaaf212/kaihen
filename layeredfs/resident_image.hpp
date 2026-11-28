@@ -38,6 +38,7 @@ enum class ResidentEntry : std::uint32_t {
     CodeFsFileRead,
     CodeFsFileSize,
     CodeFsFileRelease,
+    NcaReader,
     Count,
 };
 
@@ -74,6 +75,8 @@ enum class ResidentSlot : std::uint32_t {
     FsBlockManager,
     /// Nonzero when signature patches are on (code_verification.hpp).
     SignaturePatches,
+    /// The continuation of FS's NCA reader function (nca_reader.hpp).
+    NcaReaderOriginal,
     Count,
 };
 

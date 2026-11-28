@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "code_verification.hpp"
+#include "nca_reader.hpp"
 #include "codefs_bindings.hpp"
 #include "codefs_directory_view.hpp"
 #include "program_id.hpp"
@@ -11,6 +12,8 @@ extern void* layeredfsSdFilesystem __attribute__((visibility("hidden")));
 extern LayeredFs::CodeFsBindingTable* layeredfsCodeFsBindings
     __attribute__((visibility("hidden")));
 extern uintptr_t layeredfsSignaturePatches
+    __attribute__((visibility("hidden")));
+extern LayeredFs::NcaReaderCreate layeredfsNcaReaderOriginal
     __attribute__((visibility("hidden")));
 // FS functions, from HEN's profile of the FS image (codefs_entry.S).
 extern uintptr_t layeredfsFsFileRead __attribute__((visibility("hidden")));
@@ -117,6 +120,13 @@ CodeFsDirectoryMethods directoryMethods() {
 
 } // namespace
 } // namespace LayeredFs
+
+extern "C" uint32_t layeredfsCreateNcaReader(
+    void* output, void* storage, void* keys, void* key_source,
+    uint32_t attributes) {
+    return LayeredFs::createNcaReader(layeredfsNcaReaderOriginal, output,
+                                      storage, keys, key_source, attributes);
+}
 
 extern "C" void layeredfsObserveCodeFsMount(
     uint32_t result, LayeredFs::CodeFsFileOutput* output,

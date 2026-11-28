@@ -32,6 +32,7 @@ codefs_call layeredfsCodeFsDirectoryCountEntry, layeredfsCountCodeFsDirectory
 codefs_call layeredfsCodeFsFileReadEntry, layeredfsReadCodeFsFile
 codefs_call layeredfsCodeFsFileSizeEntry, layeredfsSizeCodeFsFile
 codefs_call layeredfsCodeFsFileReleaseEntry, layeredfsReleaseCodeFsFile
+codefs_call layeredfsNcaReaderEntry, layeredfsCreateNcaReader
 
 /* Preserve the original mount result, the output pointer and the buffer
  * for Loader's code verification data. A successful native mount supplies a
@@ -129,6 +130,9 @@ layeredfsCodeFsBindings: .quad 0
 /* Nonzero when the user turned signature patches on. */
 .global layeredfsSignaturePatches
 layeredfsSignaturePatches: .quad 0
+/* FS's NCA reader function, hooked only with signature patches on. */
+.global layeredfsNcaReaderOriginal
+layeredfsNcaReaderOriginal: .quad 0
 
 /* FS functions the resident calls, from HEN's FS profile. */
 .global layeredfsFsFileRead

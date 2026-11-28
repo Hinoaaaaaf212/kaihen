@@ -71,13 +71,22 @@ These are off unless the empty file
 With them, FS opens a Switch 1 format NCA whose header fails its signature
 check, such as an installed game that was converted to standard crypto.
 
+Two more things come with them, for a Switch 2 game that was installed from
+a dump in the Switch 1 format:
+
+- Loader asks for such a game's code as Switch 2 content. When FS can't
+  read it that way, it is read as Switch 1 content.
+- The game's save mounts although its extra data has no signed block. FS
+  already lets Switch 1 games' saves through without one.
+
 Loader still checks a program NCA's header against the key in `main.npdm`.
 For a game whose program NCA was changed, the tool that changed it writes
 `code_verification.bin` into the game's folder: for each changed header, the
 SHA-256 of its bytes `0x200` to `0x400` as they are now, then the `0x1a4`
 bytes FS gives Loader for the header as it was signed (its bytes `0x100` to
 `0x200`, `0x80` zero bytes, the SHA-256 of its bytes `0x200` to `0x400`, and
-the 32-bit value 1). Up to 16 such records.
+the 32-bit value 1). Up to 16 such records. A Switch 2 game has `0x180`
+bytes of signature there and no zero bytes.
 
 ## Limits
 
@@ -187,10 +196,19 @@ at the next mount.
 
 ## Signature patches
 
-HEN makes two instructions of FS's NCA header reader a NOP: the branches
-that leave for the error when the fixed-key signature check failed
-(`nca_signature_patch`). It compares the code at both sites first, and
-writes nothing unless both match.
+HEN makes three instructions of FS a NOP (`signature_patches`): the two
+branches of its NCA header reader that leave for the error when the
+fixed-key signature check failed, and the branch that keeps the error for a
+Switch 2 program whose save extra data has no valid signed block.
+
+It also hooks the function that makes FS's NCA readers. The resident
+(`nca_reader`) calls the original, and when content with attributes 1 does
+not open, calls it again with attributes 0 and sets the reader's platform
+byte. The hook has the shape of the CodeFS ones, but its spans are the
+padding after three functions near the reader, not part of a plan.
+
+HEN compares the code at all four places first, and writes nothing unless
+all of it matches.
 
 The resident's Mount hook then looks for the hash FS computed in the game's
 `code_verification.bin` and, if a record has it, replaces the block FS

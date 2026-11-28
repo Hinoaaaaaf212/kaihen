@@ -19,8 +19,8 @@ layeredfsResidentHeader:
     OFFSET(__relocations_start)
     OFFSET(__relocations_end)
 #if defined(LAYEREDFS_BUILTIN)
-    .hword 20 /* entries */
-    .hword 27 /* slots */
+    .hword 21 /* entries */
+    .hword 28 /* slots */
 #else
     .hword 3
     .hword 1
@@ -47,6 +47,7 @@ layeredfsResidentHeader:
     OFFSET(layeredfsCodeFsFileReadEntry)
     OFFSET(layeredfsCodeFsFileSizeEntry)
     OFFSET(layeredfsCodeFsFileReleaseEntry)
+    OFFSET(layeredfsNcaReaderEntry)
 #endif
 
     OFFSET(layeredfsContext)
@@ -77,4 +78,5 @@ layeredfsResidentHeader:
     OFFSET(layeredfsFsBlockRelease)
     OFFSET(layeredfsFsBlockManager)
     OFFSET(layeredfsSignaturePatches)
+    OFFSET(layeredfsNcaReaderOriginal)
 #endif

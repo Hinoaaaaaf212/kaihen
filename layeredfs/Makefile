@@ -27,6 +27,7 @@ all: build/codefs-view-test build/codefs-scan-test \
      build/romfs-mount-plan.a64.o \
      build/codefs-identity-test build/codefs-mount-test \
      build/code-verification-test build/code-verification.a64.o \
+     build/nca-reader-test build/nca-reader.a64.o \
      build/codefs-package-test build/codefs-package.a64.o \
      build/resident-image-test \
      build/codefs-bindings-test build/fs-sd-capture-test \
@@ -154,6 +155,10 @@ build/romfs-mount-plan-test: romfs_mount_plan.cpp romfs_mount_plan.hpp \
 	    overlay_map.cpp \
 	    romfs_mount_plan_test.cpp build/romfs-path.host.o -o $@
 
+build/nca-reader-test: nca_reader.cpp nca_reader.hpp nca_reader_test.cpp \
+                       | build
+	$(CXX) $(CXXFLAGS) nca_reader.cpp nca_reader_test.cpp -o $@
+
 build/code-verification-test: code_verification.cpp code_verification.hpp \
                               code_verification_test.cpp \
                               codefs_identity.hpp | build
@@ -204,6 +209,9 @@ build/codefs-identity.a64.o: codefs_identity.cpp codefs_identity.hpp | build
 	    -Wall -Wextra -Werror -MMD -MP -ffreestanding -fno-builtin \
 	    -fno-exceptions -fno-rtti -fPIE -c $< -o $@
 
+build/nca-reader.a64.o: nca_reader.cpp nca_reader.hpp | build
+	$(A64_PREFIX)g++ $(A64_RESIDENT_FLAGS) -c $< -o $@
+
 build/code-verification.a64.o: code_verification.cpp \
                                code_verification.hpp \
                                codefs_identity.hpp | build
@@ -223,7 +231,7 @@ build/codefs-bindings.a64.o: codefs_bindings.cpp codefs_bindings.hpp \
 
 build/codefs-runtime.a64.o: codefs_runtime.cpp codefs_bindings.hpp \
                             codefs_mount.hpp codefs_directory_view.hpp \
-                            code_verification.hpp | build
+                            code_verification.hpp nca_reader.hpp | build
 	$(A64_PREFIX)g++ $(SWITCH2_CPU) -mtp=soft -std=gnu++20 -O2 \
 	    -Wall -Wextra -Werror -MMD -MP -ffreestanding -fno-builtin \
 	    -fno-exceptions -fno-rtti -fPIE -mbranch-protection=bti \
@@ -321,6 +329,7 @@ test: all
 	./build/romfs-mount-plan-test
 	./build/codefs-identity-test
 	./build/code-verification-test
+	./build/nca-reader-test
 	./build/codefs-mount-test
 	./build/codefs-package-test
 	./build/resident-image-test
@@ -377,6 +386,7 @@ build/builtin-resident.elf: build/builtin-resident-header.o \
                             build/codefs-view.a64.o build/codefs-scan.a64.o \
                             build/codefs-identity.a64.o \
                             build/code-verification.a64.o \
+                            build/nca-reader.a64.o \
                             build/codefs-mount.a64.o \
                             build/sd-tree-scan.a64.o \
                             build/fs-arena.a64.o \

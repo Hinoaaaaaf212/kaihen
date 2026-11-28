@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#pragma once
+
+#include <kaihen/patch.h>
+
+namespace LayeredFs {
+
+inline constexpr size_t SignatureSiteCount = 3;
+inline constexpr size_t NcaReaderSpanCount = 3;
+
+/// A conditional branch in FS that leaves for an error after a signature
+/// check failed. Making it a NOP lets what was checked through.
+struct SignatureSite {
+    /// The branch's offset from FS's text base.
+    u64 offset;
+    /// The branch and the three instructions after it.
+    u8 code[16];
+};
+
+struct SignaturePatches {
+    OuncehenCodePatch sites[SignatureSiteCount];
+    unsigned site_count;
+    /// The hook on FS's NCA reader function (nca_reader.hpp): its staged
+    /// spans, then its entry branch.
+    OuncehenCodePatch reader_spans[NcaReaderSpanCount];
+    unsigned reader_span_count;
+    OuncehenCodePatch reader_entry;
+    bool reader_entry_may_be_visible;
+};
+
+/// The offset from FS's text base of the reader hook's continuation, which
+/// the resident calls as the original function. Fill the resident's slot
+/// with it before the image is mapped.
+inline constexpr u64 NcaReaderContinuation = 0x2d350;
+
+/// Patches three checks and hooks the NCA reader function:
+/// - the two paths of the fixed-key signature check in FS's reader of
+///   Switch 1 format NCA headers, so that an NCA with a changed header opens;
+/// - the check for the signed block in a save's extra data, which FS skips
+///   for Switch 1 programs only, so that a Switch 2 program's save without
+///   the block mounts too;
+/// - the reader function, so that reader_entry (the resident's NcaReader
+///   entry) runs in its place.
+/// All the code is compared first; nothing is written unless it is all as
+/// expected. On failure everything visible is taken back. The patches are
+/// ordinary ones, which RO restores when its session closes; the hook's
+/// spans stay, like those of the other hooks.
+Result installSignaturePatches(Service* ro, Handle fs_process,
+                               u64 fs_text_base, u64 reader_entry,
+                               SignaturePatches* patches);
+
+/// Restores the three checks and the reader's entry. The spans stay staged:
+/// an FS thread may still be in them.
+Result removeSignaturePatches(Service* ro, SignaturePatches* patches);
+
+} // namespace LayeredFs
