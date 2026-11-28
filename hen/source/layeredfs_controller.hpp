@@ -63,6 +63,7 @@ class LayeredFsController {
 
     // Status
     bool switchedOffByUser(Result* out_result) const;
+    bool signaturePatchesRequested() const;
     void disable(HenLayeredFsDisabledReason reason, Result result);
     void checkHealth();
     void writeStatusFile() const;
@@ -88,4 +89,8 @@ class LayeredFsController {
     bool last_has_image_ = false;
     u32 last_image_parts_ = 0;
     bool last_image_replaces_ = false;
+    /// Signature patches: whether the user asked for them, and how
+    /// installing them went.
+    bool signature_patches_requested_ = false;
+    Result signature_patches_result_ = 0;
 };

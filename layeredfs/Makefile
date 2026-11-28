@@ -26,6 +26,7 @@ all: build/codefs-view-test build/codefs-scan-test \
      build/romfs-mount-plan-test \
      build/romfs-mount-plan.a64.o \
      build/codefs-identity-test build/codefs-mount-test \
+     build/code-verification-test build/code-verification.a64.o \
      build/codefs-package-test build/codefs-package.a64.o \
      build/resident-image-test \
      build/codefs-bindings-test build/fs-sd-capture-test \
@@ -153,6 +154,12 @@ build/romfs-mount-plan-test: romfs_mount_plan.cpp romfs_mount_plan.hpp \
 	    overlay_map.cpp \
 	    romfs_mount_plan_test.cpp build/romfs-path.host.o -o $@
 
+build/code-verification-test: code_verification.cpp code_verification.hpp \
+                              code_verification_test.cpp \
+                              codefs_identity.hpp | build
+	$(CXX) $(CXXFLAGS) code_verification.cpp code_verification_test.cpp \
+	    -o $@
+
 build/codefs-identity-test: codefs_identity.cpp codefs_identity.hpp \
                             codefs_identity_test.cpp | build
 	$(CXX) $(CXXFLAGS) codefs_identity.cpp codefs_identity_test.cpp -o $@
@@ -197,6 +204,11 @@ build/codefs-identity.a64.o: codefs_identity.cpp codefs_identity.hpp | build
 	    -Wall -Wextra -Werror -MMD -MP -ffreestanding -fno-builtin \
 	    -fno-exceptions -fno-rtti -fPIE -c $< -o $@
 
+build/code-verification.a64.o: code_verification.cpp \
+                               code_verification.hpp \
+                               codefs_identity.hpp | build
+	$(A64_PREFIX)g++ $(A64_RESIDENT_FLAGS) -c $< -o $@
+
 build/codefs-mount.a64.o: codefs_mount.cpp codefs_mount.hpp \
                           codefs_identity.hpp codefs_scan.hpp | build
 	$(A64_PREFIX)g++ $(SWITCH2_CPU) -mtp=soft -std=gnu++20 -O2 \
@@ -210,7 +222,8 @@ build/codefs-bindings.a64.o: codefs_bindings.cpp codefs_bindings.hpp \
 	    -fno-exceptions -fno-rtti -fPIE -c $< -o $@
 
 build/codefs-runtime.a64.o: codefs_runtime.cpp codefs_bindings.hpp \
-                            codefs_mount.hpp codefs_directory_view.hpp | build
+                            codefs_mount.hpp codefs_directory_view.hpp \
+                            code_verification.hpp | build
 	$(A64_PREFIX)g++ $(SWITCH2_CPU) -mtp=soft -std=gnu++20 -O2 \
 	    -Wall -Wextra -Werror -MMD -MP -ffreestanding -fno-builtin \
 	    -fno-exceptions -fno-rtti -fPIE -mbranch-protection=bti \
@@ -307,6 +320,7 @@ test: all
 	./build/romfs-mount-bindings-test
 	./build/romfs-mount-plan-test
 	./build/codefs-identity-test
+	./build/code-verification-test
 	./build/codefs-mount-test
 	./build/codefs-package-test
 	./build/resident-image-test
@@ -362,6 +376,7 @@ build/builtin-resident.elf: build/builtin-resident-header.o \
                             build/romfs-mount-bindings.a64.o \
                             build/codefs-view.a64.o build/codefs-scan.a64.o \
                             build/codefs-identity.a64.o \
+                            build/code-verification.a64.o \
                             build/codefs-mount.a64.o \
                             build/sd-tree-scan.a64.o \
                             build/fs-arena.a64.o \

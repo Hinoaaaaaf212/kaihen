@@ -72,6 +72,8 @@ enum class ResidentSlot : std::uint32_t {
     FsBlockAllocate,
     FsBlockRelease,
     FsBlockManager,
+    /// Nonzero when signature patches are on (code_verification.hpp).
+    SignaturePatches,
     Count,
 };
 

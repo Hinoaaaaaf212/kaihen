@@ -62,6 +62,23 @@ time an NRO loads.
 - `sdmc:/kaihen/layeredfs/status.txt` says whether LayeredFS is on, why
   not if it is off, and where the last game's mods were read from.
 
+## Signature patches
+
+These are off unless the empty file
+`sdmc:/kaihen/layeredfs/signature_patches` exists when HEN starts.
+`status.txt` says whether they are on. They need LayeredFS on.
+
+With them, FS opens a Switch 1 format NCA whose header fails its signature
+check, such as an installed game that was converted to standard crypto.
+
+Loader still checks a program NCA's header against the key in `main.npdm`.
+For a game whose program NCA was changed, the tool that changed it writes
+`code_verification.bin` into the game's folder: for each changed header, the
+SHA-256 of its bytes `0x200` to `0x400` as they are now, then the `0x1a4`
+bytes FS gives Loader for the header as it was signed (its bytes `0x100` to
+`0x200`, `0x80` zero bytes, the SHA-256 of its bytes `0x200` to `0x400`, and
+the 32-bit value 1). Up to 16 such records.
+
 ## Limits
 
 - A mod can have any number of files. HEN keeps each running game's list
@@ -167,6 +184,17 @@ release. A package member is a window into `exefs.nsp`
 virtual uncompressed NSO, decompressed and patched as it is read
 (`codefs_ips_runtime.cpp`). HEN is not involved, so a change on SD applies
 at the next mount.
+
+## Signature patches
+
+HEN makes two instructions of FS's NCA header reader a NOP: the branches
+that leave for the error when the fixed-key signature check failed
+(`nca_signature_patch`). It compares the code at both sites first, and
+writes nothing unless both match.
+
+The resident's Mount hook then looks for the hash FS computed in the game's
+`code_verification.bin` and, if a record has it, replaces the block FS
+returns to Loader with the record's (`code_verification`).
 
 ## Constraints
 

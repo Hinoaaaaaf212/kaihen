@@ -33,8 +33,9 @@ codefs_call layeredfsCodeFsFileReadEntry, layeredfsReadCodeFsFile
 codefs_call layeredfsCodeFsFileSizeEntry, layeredfsSizeCodeFsFile
 codefs_call layeredfsCodeFsFileReleaseEntry, layeredfsReleaseCodeFsFile
 
-/* Preserve the original mount result and output pointer. A successful
- * native mount supplies a CodeFS object at the output slot.
+/* Preserve the original mount result, the output pointer and the buffer
+ * for Loader's code verification data. A successful native mount supplies a
+ * CodeFS object at the output slot.
  */
 .section .text.layeredfs_codefs_mount_entry, "ax", %progbits
 .balign 4
@@ -47,12 +48,14 @@ layeredfsCodeFsMountEntry:
     mov x29, sp
     str x1, [sp, #16]
     str x4, [sp, #32]
+    str x2, [sp, #40]
     ldr x16, layeredfsCodeFsMountOriginal
     cbz x16, 1f
     blr x16
     str x0, [sp, #24]
     ldr x1, [sp, #16]
     ldr x2, [sp, #32]
+    ldr x3, [sp, #40]
     bl layeredfsObserveCodeFsMount
     ldr x0, [sp, #24]
     b 2f
@@ -123,6 +126,9 @@ layeredfsCodeFsFileReleaseOriginal: .quad 0
 layeredfsSdFilesystem: .quad 0
 .global layeredfsCodeFsBindings
 layeredfsCodeFsBindings: .quad 0
+/* Nonzero when the user turned signature patches on. */
+.global layeredfsSignaturePatches
+layeredfsSignaturePatches: .quad 0
 
 /* FS functions the resident calls, from HEN's FS profile. */
 .global layeredfsFsFileRead

@@ -362,6 +362,9 @@ bool LayeredFsInstallation::fillResidentSlots(u8* image,
                 text_base + plan.codefs_hooks[index].continuation))
             return false;
     }
+    if (signature_patches_requested_ &&
+        !builtin_image_.setSlot(image, ResidentSlot::SignaturePatches, 1))
+        return false;
     return true;
 }
 
@@ -618,6 +621,13 @@ Result LayeredFsInstallation::activateForwarding() {
     forwarding_active_ = true;
     current_context_address_ = plan_.heap_source + DataOffset;
     return 0;
+}
+
+Result LayeredFsInstallation::installSignaturePatches() {
+    if (!signature_patches_requested_ || !forwarding_active_)
+        return InvalidState;
+    return LayeredFs::installNcaSignaturePatches(
+        ro_, fs_process_, plan_.image.text_base, &signature_patches_);
 }
 
 Result LayeredFsInstallation::restoreNativeEntries() {

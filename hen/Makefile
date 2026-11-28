@@ -16,6 +16,7 @@ OBJECTS += $(OUT)/fs_image.o $(OUT)/fs_plan.o $(OUT)/fs_sd_capture.o \
            $(OUT)/codefs_hooks.o \
            $(OUT)/tail_image.o $(OUT)/resident_package.o \
            $(OUT)/stage_tail.o $(OUT)/install_hooks.o \
+           $(OUT)/nca_signature_patch.o \
            $(OUT)/layeredfs_images.o $(OUT)/sd_tree_scan.o \
            $(OUT)/storage_bindings.o \
            $(OUT)/romfs_compose.o $(OUT)/romfs_list.o $(OUT)/romfs_image.o \
