@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "code_verification.hpp"
 #include "nca_reader.hpp"
+#include "signature_data.hpp"
 #include "codefs_bindings.hpp"
 #include "codefs_directory_view.hpp"
 #include "program_id.hpp"
@@ -118,6 +119,42 @@ CodeFsDirectoryMethods directoryMethods() {
     };
 }
 
+/// Write and Flush come from the file's own method table: retain, release,
+/// two more, then Read, Write, Flush, SetSize and GetSize. They are used
+/// only on a file whose table has FS's file release and size functions in
+/// their places.
+constexpr size_t FileReleaseSlot = 1;
+constexpr size_t FileWriteSlot = 5;
+constexpr size_t FileFlushSlot = 6;
+constexpr size_t FileSizeSlot = 8;
+
+const uintptr_t* fileMethodTable(void* file) {
+    if (!file || !layeredfsFsFileRelease || !layeredfsFsFileSize)
+        return nullptr;
+    const uintptr_t* table = *static_cast<const uintptr_t* const*>(file);
+    if (!table || (reinterpret_cast<uintptr_t>(table) & 7) ||
+        table[FileReleaseSlot] != layeredfsFsFileRelease ||
+        table[FileSizeSlot] != layeredfsFsFileSize ||
+        !table[FileWriteSlot] || !table[FileFlushSlot])
+        return nullptr;
+    return table;
+}
+
+uint32_t writeFile(void* file, int64_t offset, const CodeFsFileBuffer* buffer,
+                   int64_t size, uint32_t option) {
+    const uintptr_t* table = fileMethodTable(file);
+    if (!table) return 0x401;
+    return reinterpret_cast<decltype(CodeFsFileWriteMethods::write)>(
+        table[FileWriteSlot])(file, offset, buffer, size, option);
+}
+
+uint32_t flushFile(void* file) {
+    const uintptr_t* table = fileMethodTable(file);
+    if (!table) return 0x401;
+    return reinterpret_cast<decltype(CodeFsFileWriteMethods::flush)>(
+        table[FileFlushSlot])(file);
+}
+
 } // namespace
 } // namespace LayeredFs
 
@@ -139,15 +176,19 @@ extern "C" void layeredfsObserveCodeFsMount(
         !layeredfsFsFileRead || !layeredfsCodeFsOpenFileOriginal ||
         !isApplicationProgramId(requested_program_id)) return;
 
-    // Mount's third argument is the buffer FS has just filled for Loader.
-    if (layeredfsSignaturePatches) {
-        replaceCodeVerification(layeredfsSdFilesystem, requested_program_id,
-                                fileMethods(), verification);
-    }
-
     // The native mount returns the wrapper base through the output slot.
     // Its filesystem interface is at +8, like the qualified SD wrapper.
     auto* filesystem = static_cast<uint8_t*>(*output->value) + 8;
+
+    // Mount's third argument is the buffer FS has just filled for Loader.
+    // It is saved as FS made it, before a record replaces it.
+    if (layeredfsSignaturePatches) {
+        saveSignatureData(filesystem, layeredfsSdFilesystem,
+                          requested_program_id, fileMethods(),
+                          {writeFile, flushFile}, verification);
+        replaceCodeVerification(layeredfsSdFilesystem, requested_program_id,
+                                fileMethods(), verification);
+    }
     if (isCodeFsPackageDonor(layeredfsCodeFsBindings, filesystem)) return;
     CodeFsBinding* slot = claimCodeFsBinding(layeredfsCodeFsBindings,
                                             filesystem);

@@ -11,7 +11,11 @@ namespace {
 
 int native_fs = 1;
 int sd_fs = 2;
-uint8_t policy[0xa0] = {};
+uint8_t policy[0x100] = {};
+/// The main.npdm in the exefs folder, when not empty.
+std::vector<uint8_t> loose_policy;
+constexpr char LoosePolicyPath[] =
+    "/kaihen/contents/0400000000016000/exefs/main.npdm";
 bool loose_folder_exists = true;
 bool patch_folder_exists = false;
 char observed_loose_path[CodeFsModPathCapacity] = {};
@@ -51,18 +55,34 @@ uint32_t openFile(void* fs, CodeFsFileOutput* out, const char* path,
         *out->value = policy;
         return 0;
     }
-    assert(fs == &sd_fs && std::strcmp(path, PackagePath) == 0);
+    assert(fs == &sd_fs);
+    if (std::strcmp(path, LoosePolicyPath) == 0) {
+        if (loose_policy.empty()) return 0x202;
+        *out->value = &loose_policy;
+        return 0;
+    }
+    assert(std::strcmp(path, PackagePath) == 0);
     if (package.empty()) return 0x202;
     *out->value = &package;
     return 0;
 }
 
+const uint8_t* fileBytes(void* file, size_t* length) {
+    if (file == policy) {
+        *length = sizeof(policy);
+        return policy;
+    }
+    assert(file == &package || file == &loose_policy);
+    const auto& bytes = *static_cast<std::vector<uint8_t>*>(file);
+    *length = bytes.size();
+    return bytes.data();
+}
+
 uint32_t readFile(void* file, uint64_t* count, int64_t offset,
                   const CodeFsFileBuffer* buffer, int64_t size, uint32_t) {
     assert(offset >= 0 && size >= 0);
-    const uint8_t* bytes = file == policy ? policy : package.data();
-    const size_t length = file == policy ? sizeof(policy) : package.size();
-    assert(file == policy || file == &package);
+    size_t length = 0;
+    const uint8_t* bytes = fileBytes(file, &length);
     if (static_cast<uint64_t>(offset) + size > length) return 1;
     std::memcpy(buffer->data, bytes + offset, size);
     *count = size;
@@ -70,12 +90,16 @@ uint32_t readFile(void* file, uint64_t* count, int64_t offset,
 }
 
 uint32_t sizeFile(void* file, int64_t* out) {
-    assert(file == policy || file == &package);
-    *out = file == policy ? sizeof(policy) : package.size();
+    size_t length = 0;
+    fileBytes(file, &length);
+    *out = length;
     return 0;
 }
 
-void releaseFile(void* file) { assert(file == policy || file == &package); }
+void releaseFile(void* file) {
+    size_t length = 0;
+    fileBytes(file, &length);
+}
 
 /// A PFS0 holding the named members, each size bytes long.
 std::vector<uint8_t> buildPackage(const std::vector<CodeFsFileSpec>& members) {
@@ -196,6 +220,44 @@ int main() {
            extra->source == CodeFsSource::Loose && extra->source_index == 2);
     assert(!native_directory.open && !loose_directory.open);
     assert(!workspace.has_package);
+
+    // A main.npdm in the exefs folder is used when its signed part and
+    // program ID are the game's own.
+    policy[0x78] = 0xa0;
+    policy[0x7c] = 0x60;
+    std::memset(policy + 0xa0, 0x5a, 0x60);
+    loose_policy.assign(0x140, 0);
+    std::memcpy(loose_policy.data(), policy, 0x80);
+    loose_policy[0x0e] = 0x7f;
+    loose_policy[0x70] = 0xe0;
+    loose_policy[0x78] = 0x80;
+    std::memcpy(loose_policy.data() + 0x80, policy + 0xa0, 0x60);
+    std::memcpy(loose_policy.data() + 0xe0, policy + 0x80, 0x20);
+    result = prepareCodeFsMount(&native_fs, &sd_fs, program_id, file_methods,
+                                directory_methods, &workspace);
+    assert(result.status == CodeFsMountStatus::Ready);
+    npdm = findCodeFsViewEntry(workspace.view, workspace.view_count,
+                               "/main.npdm");
+    assert(npdm && npdm->size == 99 && npdm->source == CodeFsSource::Loose &&
+           npdm->source_index == 1);
+
+    loose_policy[0x85] ^= 1;
+    result = prepareCodeFsMount(&native_fs, &sd_fs, program_id, file_methods,
+                                directory_methods, &workspace);
+    npdm = findCodeFsViewEntry(workspace.view, workspace.view_count,
+                               "/main.npdm");
+    assert(result.status == CodeFsMountStatus::Ready && npdm &&
+           npdm->source == CodeFsSource::Native);
+    loose_policy[0x85] ^= 1;
+
+    loose_policy[0xf0] ^= 1;
+    result = prepareCodeFsMount(&native_fs, &sd_fs, program_id, file_methods,
+                                directory_methods, &workspace);
+    npdm = findCodeFsViewEntry(workspace.view, workspace.view_count,
+                               "/main.npdm");
+    assert(result.status == CodeFsMountStatus::Ready && npdm &&
+           npdm->source == CodeFsSource::Native);
+    loose_policy.clear();
 
     // A stub hides a native module.
     const CodeFsFileSpec stubbed[] = {{"sdk.stub", 0}};

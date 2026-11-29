@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#pragma once
+
+#include "code_verification.hpp"
+
+namespace LayeredFs {
+
+/// FS's Write and Flush for a file it opened for writing.
+struct CodeFsFileWriteMethods {
+    uint32_t (*write)(void* file, int64_t offset,
+                      const CodeFsFileBuffer* buffer, int64_t size,
+                      uint32_t option);
+    uint32_t (*flush)(void* file);
+};
+
+/// A game's signature_data.bin: the block FS hands Loader with the game's
+/// code, the size of its main.npdm, then main.npdm.
+constexpr size_t SignatureDataPolicySizeOffset = CodeVerificationSize;
+constexpr size_t SignatureDataPolicyOffset = SignatureDataPolicySizeOffset + 4;
+constexpr size_t SignatureDataMaxPolicySize = 0x4000;
+
+enum class SignatureDataStatus {
+    Saved,
+    NoFile,
+    AlreadySaved,
+    TooSmall,
+    InvalidInput,
+    InvalidPolicy,
+    ReadFailed,
+    WriteFailed,
+};
+
+/// A tool that signs another game as this one needs this game's signature
+/// data, which only FS and Loader see. The tool makes signature_data.bin in
+/// the game's folder, zero-filled and large enough; this fills it the next
+/// time the game starts. The file is never created or resized here, and one
+/// whose size field is set is left alone. The size field is written last.
+SignatureDataStatus saveSignatureData(
+    void* native_filesystem, void* sd_filesystem, uint64_t program_id,
+    const CodeFsFileMethods& methods, const CodeFsFileWriteMethods& writer,
+    const CodeFsFileBuffer* verification);
+
+} // namespace LayeredFs

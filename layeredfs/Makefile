@@ -11,6 +11,8 @@ A64_RESIDENT_FLAGS := $(SWITCH2_CPU) -mtp=soft -std=gnu++20 -O2 \
     -Wall -Wextra -Werror -MMD -MP -ffreestanding -fno-builtin \
     -fno-exceptions -fno-rtti -fPIE -mbranch-protection=bti \
     -DLAYEREDFS_RESIDENT_CODE_SIZE=$(BUILTIN_CODE_SIZE)
+# For code that runs once when a game starts.
+A64_RESIDENT_SMALL_FLAGS := $(A64_RESIDENT_FLAGS) -Os
 
 .DEFAULT_GOAL := all
 
@@ -28,6 +30,8 @@ all: build/codefs-view-test build/codefs-scan-test \
      build/codefs-identity-test build/codefs-mount-test \
      build/code-verification-test build/code-verification.a64.o \
      build/nca-reader-test build/nca-reader.a64.o \
+     build/signature-data-test build/signature-data.a64.o \
+     build/signed-policy.a64.o \
      build/codefs-package-test build/codefs-package.a64.o \
      build/resident-image-test \
      build/codefs-bindings-test build/fs-sd-capture-test \
@@ -155,6 +159,11 @@ build/romfs-mount-plan-test: romfs_mount_plan.cpp romfs_mount_plan.hpp \
 	    overlay_map.cpp \
 	    romfs_mount_plan_test.cpp build/romfs-path.host.o -o $@
 
+build/signature-data-test: signature_data.cpp signature_data.hpp \
+                           signature_data_test.cpp code_verification.hpp \
+                           codefs_identity.hpp | build
+	$(CXX) $(CXXFLAGS) signature_data.cpp signature_data_test.cpp -o $@
+
 build/nca-reader-test: nca_reader.cpp nca_reader.hpp nca_reader_test.cpp \
                        | build
 	$(CXX) $(CXXFLAGS) nca_reader.cpp nca_reader_test.cpp -o $@
@@ -172,10 +181,11 @@ build/codefs-identity-test: codefs_identity.cpp codefs_identity.hpp \
 build/codefs-mount-test: codefs_mount.cpp codefs_mount.hpp \
                          codefs_mount_test.cpp codefs_identity.cpp \
                          codefs_package.cpp codefs_package.hpp \
-                         codefs_scan.cpp codefs_view.cpp sd_tree_scan.cpp | build
+                         codefs_scan.cpp codefs_view.cpp sd_tree_scan.cpp \
+                         signed_policy.cpp signed_policy.hpp | build
 	$(CXX) $(CXXFLAGS) codefs_mount.cpp codefs_identity.cpp \
 	    codefs_package.cpp codefs_scan.cpp codefs_view.cpp sd_tree_scan.cpp \
-	    codefs_mount_test.cpp -o $@
+	    signed_policy.cpp codefs_mount_test.cpp -o $@
 
 build/codefs-package-test: codefs_package.cpp codefs_package.hpp \
                            codefs_package_test.cpp | build
@@ -212,13 +222,22 @@ build/codefs-identity.a64.o: codefs_identity.cpp codefs_identity.hpp | build
 build/nca-reader.a64.o: nca_reader.cpp nca_reader.hpp | build
 	$(A64_PREFIX)g++ $(A64_RESIDENT_FLAGS) -c $< -o $@
 
+build/signature-data.a64.o: signature_data.cpp signature_data.hpp \
+                            code_verification.hpp codefs_identity.hpp | build
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
+
+build/signed-policy.a64.o: signed_policy.cpp signed_policy.hpp \
+                           codefs_identity.hpp | build
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
+
 build/code-verification.a64.o: code_verification.cpp \
                                code_verification.hpp \
                                codefs_identity.hpp | build
-	$(A64_PREFIX)g++ $(A64_RESIDENT_FLAGS) -c $< -o $@
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
 build/codefs-mount.a64.o: codefs_mount.cpp codefs_mount.hpp \
-                          codefs_identity.hpp codefs_scan.hpp | build
+                          codefs_identity.hpp codefs_scan.hpp \
+                          signed_policy.hpp | build
 	$(A64_PREFIX)g++ $(SWITCH2_CPU) -mtp=soft -std=gnu++20 -O2 \
 	    -Wall -Wextra -Werror -MMD -MP -ffreestanding -fno-builtin \
 	    -fno-exceptions -fno-rtti -fPIE -c $< -o $@
@@ -231,7 +250,8 @@ build/codefs-bindings.a64.o: codefs_bindings.cpp codefs_bindings.hpp \
 
 build/codefs-runtime.a64.o: codefs_runtime.cpp codefs_bindings.hpp \
                             codefs_mount.hpp codefs_directory_view.hpp \
-                            code_verification.hpp nca_reader.hpp | build
+                            code_verification.hpp nca_reader.hpp \
+                            signature_data.hpp | build
 	$(A64_PREFIX)g++ $(SWITCH2_CPU) -mtp=soft -std=gnu++20 -O2 \
 	    -Wall -Wextra -Werror -MMD -MP -ffreestanding -fno-builtin \
 	    -fno-exceptions -fno-rtti -fPIE -mbranch-protection=bti \
@@ -330,6 +350,7 @@ test: all
 	./build/codefs-identity-test
 	./build/code-verification-test
 	./build/nca-reader-test
+	./build/signature-data-test
 	./build/codefs-mount-test
 	./build/codefs-package-test
 	./build/resident-image-test
@@ -387,6 +408,8 @@ build/builtin-resident.elf: build/builtin-resident-header.o \
                             build/codefs-identity.a64.o \
                             build/code-verification.a64.o \
                             build/nca-reader.a64.o \
+                            build/signature-data.a64.o \
+                            build/signed-policy.a64.o \
                             build/codefs-mount.a64.o \
                             build/sd-tree-scan.a64.o \
                             build/fs-arena.a64.o \
