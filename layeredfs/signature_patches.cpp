@@ -113,6 +113,12 @@ Result codeIsExpected(Service* ro, Handle process, u64 text_base) {
 
 } // namespace
 
+bool signatureSettingIsOn(const char* text, size_t size) {
+    return text && size >= 2 && text[0] == 'o' && text[1] == 'n' &&
+           (size == 2 || text[2] == '\n' || text[2] == '\r' ||
+            text[2] == ' ');
+}
+
 Result installSignaturePatches(Service* ro, Handle fs_process,
                                u64 fs_text_base, u64 reader_entry,
                                SignaturePatches* patches) {

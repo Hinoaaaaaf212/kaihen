@@ -30,6 +30,13 @@ struct SignaturePatches {
     bool reader_entry_may_be_visible;
 };
 
+/// What HEN keeps on SD to have the patches on again at its next start.
+inline constexpr char SignatureSettingOn[] = "on\n";
+inline constexpr char SignatureSettingOff[] = "off\n";
+/// True when a setting file's first bytes say on: "on" and then nothing
+/// more on that line.
+bool signatureSettingIsOn(const char* text, size_t size);
+
 /// The offset from FS's text base of the reader function. The resident
 /// reads its first instruction to tell whether the patches are on.
 inline constexpr u64 NcaReaderFunction = 0x2de60;

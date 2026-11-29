@@ -43,8 +43,9 @@ class LayeredFsController {
     /// The reply of GetApplicationLaunchStatus.
     HenApplicationLaunchStatus launchStatus() const;
 
-    /// Turns the signature patches on or off, once LayeredFS is ready, and
-    /// keeps the choice for HEN's later starts.
+    /// Turns the signature patches on or off and keeps the choice for
+    /// HEN's later starts. On needs LayeredFS to be ready. A failure with
+    /// the patches as asked means the choice could not be written.
     Result setSignaturePatches(bool on);
     bool signaturePatches() const;
 
@@ -72,7 +73,7 @@ class LayeredFsController {
     void checkHealth();
     void writeStatusFile() const;
     bool signaturePatchSetting() const;
-    void saveSignaturePatchSetting(bool on) const;
+    Result saveSignaturePatchSetting(bool on) const;
 
     GameArm& game_;
     SmProxy& sm_proxy_;

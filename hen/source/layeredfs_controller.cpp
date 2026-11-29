@@ -106,9 +106,12 @@ HenApplicationLaunchStatus LayeredFsController::launchStatus() const {
 }
 
 Result LayeredFsController::setSignaturePatches(bool on) {
+    // Without LayeredFS there is nothing to take back, but off is kept.
     if (status_.phase != HenLayeredFsPhase_Ready || !installation_)
-        return MAKERESULT(Module_Libnx, LibnxError_NotInitialized);
+        return on ? MAKERESULT(Module_Libnx, LibnxError_NotInitialized)
+                  : saveSignaturePatchSetting(false);
     const bool was_on = installation_->signaturePatchesOn();
+    const Result was_result = signature_patches_result_;
     // Removing also takes back what a failed removal left.
     Result result = 0;
     if (!on)
@@ -116,33 +119,37 @@ Result LayeredFsController::setSignaturePatches(bool on) {
     else if (!was_on)
         result = installation_->installSignaturePatches();
     signature_patches_result_ = on ? result : 0;
-    if (R_SUCCEEDED(result)) saveSignaturePatchSetting(on);
-    writeStatusFile();
+    if (installation_->signaturePatchesOn() != was_on ||
+        signature_patches_result_ != was_result)
+        writeStatusFile();
+    // FS's code is as asked now. A failure from here is the card's: the
+    // patches stay as they are until HEN exits, and the choice is not kept.
+    if (R_SUCCEEDED(result)) result = saveSignaturePatchSetting(on);
     return result;
 }
 
-/// True when the kept setting is "on". No file, or anything else in it,
-/// is off.
+/// True when the kept setting is on. No file is off.
 bool LayeredFsController::signaturePatchSetting() const {
     SdReader reader;
     u64 size = 0;
     u64 count = 0;
-    char text[2] = {};
+    char text[8] = {};
     return R_SUCCEEDED(reader.begin(fs_root_, SignaturePatchSettingPath,
                                     &size)) &&
            R_SUCCEEDED(reader.read(text, sizeof(text), &count)) &&
-           count == sizeof(text) && text[0] == 'o' && text[1] == 'n';
+           LayeredFs::signatureSettingIsOn(text, count);
 }
 
-/// The patches do not depend on the setting being written: if the card
-/// refuses it, they are as the app asked until HEN exits.
-void LayeredFsController::saveSignaturePatchSetting(bool on) const {
-    const char* text = on ? "on\n" : "off\n";
+/// Writes the setting, unless the card already has it.
+Result LayeredFsController::saveSignaturePatchSetting(bool on) const {
+    if (signaturePatchSetting() == on) return 0;
+    const char* text = on ? LayeredFs::SignatureSettingOn
+                          : LayeredFs::SignatureSettingOff;
     const size_t size = std::strlen(text);
     SdWriter writer;
-    if (R_SUCCEEDED(writer.begin(fs_root_, SignaturePatchSettingPath, size)) &&
-        R_SUCCEEDED(writer.write(text, size)))
-        writer.finish();
+    R_TRY(writer.begin(fs_root_, SignaturePatchSettingPath, size));
+    R_TRY(writer.write(text, size));
+    return writer.finish();
 }
 
 bool LayeredFsController::signaturePatches() const {

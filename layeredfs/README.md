@@ -76,7 +76,8 @@ needs them fails if they go off while it runs.
 
 HEN keeps the choice in `sdmc:/kaihen/layeredfs/signature_patches.txt`,
 which holds `on` or `off`. Deleting the file turns them off at HEN's next
-start.
+start. If HEN cannot write the file, the command fails although the patches
+changed, and they are off again after a restart.
 
 With them, FS opens a Switch 1 format NCA whose header fails its signature
 check, such as an installed game that was converted to standard crypto.
@@ -99,8 +100,9 @@ the 32-bit value 1). Up to 16 such records. A Switch 2 game has `0x180`
 bytes of signature there and no zero bytes.
 
 A tool that needs an installed game's own signature data can get it with
-`signature_data.bin` in that game's folder. Make the file with `0x4000`
-zero bytes. The next time the game starts, FS's `0x1a4` bytes for it are
+`signature_data.<program ID>.bin` in that game's folder, the ID as 16 hex
+digits (a game's first program has the folder's ID). Make the file with
+`0x4000` zero bytes. The next time that program starts, FS's `0x1a4` bytes for it are
 written at 0, the size of its `main.npdm` at `0x1a4` and `main.npdm` at
 `0x1a8`. The file is never created or resized. Once filled, it is written
 again only when FS's bytes for the game have changed, as after an update.
@@ -127,8 +129,9 @@ FS (the resident) and the code HEN uses to build and install it. HEN's own
 orchestration is in `../hen/source/layeredfs_*`.
 
 The folder ID is `contentsFolderId` in `storage_bindings.cpp`. Besides
-`disabled` and `status.txt`, `/kaihen/layeredfs/` holds `cache/`, each live
-view's metadata, which HEN empties at boot. Homebrew can read LayeredFS's
+`disabled`, `status.txt` and `signature_patches.txt` (the kept signature
+patch setting), `/kaihen/layeredfs/` holds `cache/`, each live view's
+metadata, which HEN empties at boot. Homebrew can read LayeredFS's
 state with `henGetLayeredFsStatus`.
 
 ## Installation
@@ -237,8 +240,8 @@ The resident's Mount hook then looks for the hash FS computed in the game's
 `code_verification.bin` and, if a record has it, replaces the block FS
 returns to Loader with the record's (`code_verification`).
 
-Before that, it fills the game's `signature_data.bin` if there is an
-unfilled one (`signature_data`). The resident has no FS function for
+Before that, it fills the program's `signature_data.<program ID>.bin` if
+there is one that is unfilled or out of date (`signature_data`). The resident has no FS function for
 writing, so it takes Write and Flush from the file's own method table,
 after checking that the table has FS's file release and size functions.
 The size field is written last, after a flush.

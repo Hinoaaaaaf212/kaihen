@@ -31,6 +31,7 @@ all: build/codefs-view-test build/codefs-scan-test \
      build/code-verification-test build/code-verification.a64.o \
      build/nca-reader-test build/nca-reader.a64.o \
      build/signature-data-test build/signature-data.a64.o \
+     build/signature-patches-test \
      build/signed-policy.a64.o \
      build/codefs-package-test build/codefs-package.a64.o \
      build/resident-image-test \
@@ -163,6 +164,14 @@ build/signature-data-test: signature_data.cpp signature_data.hpp \
                            signature_data_test.cpp code_verification.hpp \
                            codefs_identity.hpp | build
 	$(CXX) $(CXXFLAGS) signature_data.cpp signature_data_test.cpp -o $@
+
+# HEN's code, with test_support in place of libnx and libkaihen.
+build/signature-patches-test: signature_patches.cpp signature_patches.hpp \
+                              signature_patches_test.cpp nca_reader.hpp \
+                              test_support/kaihen/patch.h \
+                              test_support/switch/result.h | build
+	$(CXX) $(CXXFLAGS) -Itest_support signature_patches.cpp \
+	    signature_patches_test.cpp -o $@
 
 build/nca-reader-test: nca_reader.cpp nca_reader.hpp nca_reader_test.cpp \
                        | build
@@ -351,6 +360,7 @@ test: all
 	./build/code-verification-test
 	./build/nca-reader-test
 	./build/signature-data-test
+	./build/signature-patches-test
 	./build/codefs-mount-test
 	./build/codefs-package-test
 	./build/resident-image-test

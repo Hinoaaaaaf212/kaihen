@@ -105,8 +105,9 @@ typedef enum {
     HenHomebrewCommand_GetCurrentGameProcessHandle = 26,
     /// Takes a u32: nonzero turns LayeredFS's signature patches on, zero
     /// turns them off. Returns once FS's code is changed, with the result.
-    /// HEN keeps the choice and applies it at its later starts. They need
-    /// LayeredFS to be ready.
+    /// HEN keeps the choice and applies it at its later starts; when it
+    /// could not write the choice, the patches are as asked and the result
+    /// is that failure. On needs LayeredFS to be ready.
     HenHomebrewCommand_SetSignaturePatches = 27,
     /// Returns a u32: 1 while the signature patches are on, otherwise 0.
     HenHomebrewCommand_GetSignaturePatches = 28,

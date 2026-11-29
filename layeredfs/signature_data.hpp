@@ -13,8 +13,8 @@ struct CodeFsFileWriteMethods {
     uint32_t (*flush)(void* file);
 };
 
-/// A game's signature_data.bin: the block FS hands Loader with the game's
-/// code, the size of its main.npdm, then main.npdm.
+/// A program's signature_data.<program ID>.bin: the block FS hands Loader
+/// with the program's code, the size of its main.npdm, then main.npdm.
 constexpr size_t SignatureDataPolicySizeOffset = CodeVerificationSize;
 constexpr size_t SignatureDataPolicyOffset = SignatureDataPolicySizeOffset + 4;
 constexpr size_t SignatureDataMaxPolicySize = 0x4000;
@@ -31,9 +31,9 @@ enum class SignatureDataStatus {
 };
 
 /// A tool that signs another game as this one needs this game's signature
-/// data, which only FS and Loader see. The tool makes signature_data.bin in
-/// the game's folder, zero-filled and large enough; this fills it the next
-/// time the game starts. The file is never created or resized here. One
+/// data, which only FS and Loader see. The tool makes the file in the game's
+/// folder, zero-filled and large enough; this fills it the next time that
+/// program starts. The file is never created or resized here. One
 /// whose size field is set is left alone while its block is the one FS
 /// made; after an update of the game it is filled again. The size field is
 /// cleared first and written last.

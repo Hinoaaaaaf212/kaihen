@@ -28,8 +28,7 @@ size_t writes = 0;
 /// What the file held when the size field was written.
 std::vector<uint8_t> before_size_field;
 unsigned flushes_before_size_field = 0;
-const char* target_path =
-    "/kaihen/contents/0100000000010000/signature_data.bin";
+const char* target_path = nullptr;
 
 uint32_t openFile(void* filesystem, CodeFsFileOutput* out, const char* path,
                   uint32_t mode) {
@@ -117,7 +116,8 @@ void reset(size_t room, size_t policy_size) {
     writes = 0;
     before_size_field.clear();
     flushes_before_size_field = 0;
-    target_path = "/kaihen/contents/0100000000010000/signature_data.bin";
+    target_path = "/kaihen/contents/0100000000010000/"
+                  "signature_data.0100000000010000.bin";
 }
 
 SignatureDataStatus save(uint64_t program_id = Game) {
@@ -189,12 +189,15 @@ int main() {
     assert(std::memcmp(target.bytes.data() + SignatureDataPolicyOffset,
                        policy.bytes.data(), 0x345) == 0);
 
-    // Another program of the game uses the game's folder; so does a
-    // Switch 2 game.
+    // Another program of the game has its own file in the game's folder;
+    // so does a Switch 2 game's.
     reset(0x2000, 0x100);
+    target_path = "/kaihen/contents/0100000000010000/"
+                  "signature_data.0100000000010001.bin";
     assert(save(Game + 1) == SignatureDataStatus::Saved);
     reset(0x2000, 0x100);
-    target_path = "/kaihen/contents/0400486024dec000/signature_data.bin";
+    target_path = "/kaihen/contents/0400486024dec000/"
+                  "signature_data.0400486024dec001.bin";
     assert(save(0x0400486024dec001ull) == SignatureDataStatus::Saved);
 
     // No file: nothing is made.

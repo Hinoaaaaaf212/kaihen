@@ -8,19 +8,31 @@ namespace {
 
 constexpr char Hex[] = "0123456789abcdef";
 constexpr char PathPrefix[] = "/kaihen/contents/";
-constexpr char PathSuffix[] = "/signature_data.bin";
+constexpr char NamePrefix[] = "/signature_data.";
+constexpr char NameSuffix[] = ".bin";
 /// FS's open mode for reading and writing without growing the file.
 constexpr uint32_t ReadWrite = 3;
 
-void formatPath(char* path, uint64_t program_id) {
-    const uint64_t folder_id = program_id & ~0xfffull;
-    size_t position = 0;
-    for (size_t index = 0; PathPrefix[index]; index++)
-        path[position++] = PathPrefix[index];
+size_t put(char* path, size_t position, const char* text) {
+    for (size_t index = 0; text[index]; index++)
+        path[position++] = text[index];
+    return position;
+}
+
+size_t putId(char* path, size_t position, uint64_t id) {
     for (int shift = 60; shift >= 0; shift -= 4)
-        path[position++] = Hex[(folder_id >> shift) & 0xf];
-    for (size_t index = 0; PathSuffix[index]; index++)
-        path[position++] = PathSuffix[index];
+        path[position++] = Hex[(id >> shift) & 0xf];
+    return position;
+}
+
+/// The file is in the game's folder and has the program's own ID in its
+/// name: a game's programs each have their own block and main.npdm.
+void formatPath(char* path, uint64_t program_id) {
+    size_t position = put(path, 0, PathPrefix);
+    position = putId(path, position, program_id & ~0xfffull);
+    position = put(path, position, NamePrefix);
+    position = putId(path, position, program_id);
+    position = put(path, position, NameSuffix);
     path[position] = '\0';
 }
 
@@ -121,7 +133,8 @@ SignatureDataStatus saveSignatureData(
         !isApplicationProgramId(program_id))
         return SignatureDataStatus::InvalidInput;
 
-    char path[sizeof(PathPrefix) + 16 + sizeof(PathSuffix)];
+    char path[sizeof(PathPrefix) + 16 + sizeof(NamePrefix) + 16 +
+              sizeof(NameSuffix)];
     formatPath(path, program_id);
     void* target = nullptr;
     CodeFsFileOutput output = {&target};
