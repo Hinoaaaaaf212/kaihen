@@ -67,11 +67,16 @@ time an NRO loads.
 
 ## Signature patches
 
-These are off when HEN starts. A homebrew app turns them on and off with
-`henSetSignaturePatches` (`libkaihen/include/kaihen.h`), and they change at
-once; `henGetSignaturePatches` and `status.txt` say whether they are on.
-They need LayeredFS on. A game that needs them must be started while they
-are on, and fails if they go off while it runs.
+These are off until a homebrew app turns them on with
+`henSetSignaturePatches` (`libkaihen/include/kaihen.h`). They change at
+once, and HEN remembers the choice: once on, they are on again each time
+HEN starts, until an app turns them off. `henGetSignaturePatches` and
+`status.txt` say whether they are on. They need LayeredFS on. A game that
+needs them fails if they go off while it runs.
+
+HEN keeps the choice in `sdmc:/kaihen/layeredfs/signature_patches.txt`,
+which holds `on` or `off`. Deleting the file turns them off at HEN's next
+start.
 
 With them, FS opens a Switch 1 format NCA whose header fails its signature
 check, such as an installed game that was converted to standard crypto.
@@ -222,7 +227,8 @@ padding after three functions near the reader, not part of a plan.
 
 HEN compares the code at all four places first, and writes nothing unless
 all of it matches. It installs them when a homebrew app asks
-(`HenHomebrewCommand_SetSignaturePatches`) and removes them the same way;
+(`HenHomebrewCommand_SetSignaturePatches`), or at its start when the kept
+setting says so, and removes them when an app asks;
 the hook's spans stay and are used again. The reader's entry branch goes in
 last and comes out first, and the resident does its part only while that
 branch is there.

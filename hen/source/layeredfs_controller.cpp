@@ -25,6 +25,10 @@ constexpr u64 OverlayPreparationBudgetNs = 10000000000ull;
 constexpr u64 LaunchHoldLimitNs = 15000000000ull;
 /// Its existence switches LayeredFS off at the next start of HEN.
 constexpr char LayeredFsSwitchPath[] = "/kaihen/layeredfs/disabled";
+/// The signature patch setting, "on" or "off", which HEN keeps across its
+/// starts. A homebrew app changes it with SetSignaturePatches.
+constexpr char SignaturePatchSettingPath[] =
+    "/kaihen/layeredfs/signature_patches.txt";
 /// HEN's account of LayeredFS for the user, rewritten when the state changes.
 constexpr char LayeredFsStatusPath[] = "/kaihen/layeredfs/status.txt";
 constexpr Result FsPathNotFound = MAKERESULT(2, 1); // FS: path not found
@@ -105,12 +109,40 @@ Result LayeredFsController::setSignaturePatches(bool on) {
     if (status_.phase != HenLayeredFsPhase_Ready || !installation_)
         return MAKERESULT(Module_Libnx, LibnxError_NotInitialized);
     const bool was_on = installation_->signaturePatchesOn();
-    if (on && was_on) return 0;
     // Removing also takes back what a failed removal left.
-    const Result result = on ? installation_->installSignaturePatches()
-                             : installation_->removeSignaturePatches();
-    if (installation_->signaturePatchesOn() != was_on) writeStatusFile();
+    Result result = 0;
+    if (!on)
+        result = installation_->removeSignaturePatches();
+    else if (!was_on)
+        result = installation_->installSignaturePatches();
+    signature_patches_result_ = on ? result : 0;
+    if (R_SUCCEEDED(result)) saveSignaturePatchSetting(on);
+    writeStatusFile();
     return result;
+}
+
+/// True when the kept setting is "on". No file, or anything else in it,
+/// is off.
+bool LayeredFsController::signaturePatchSetting() const {
+    SdReader reader;
+    u64 size = 0;
+    u64 count = 0;
+    char text[2] = {};
+    return R_SUCCEEDED(reader.begin(fs_root_, SignaturePatchSettingPath,
+                                    &size)) &&
+           R_SUCCEEDED(reader.read(text, sizeof(text), &count)) &&
+           count == sizeof(text) && text[0] == 'o' && text[1] == 'n';
+}
+
+/// The patches do not depend on the setting being written: if the card
+/// refuses it, they are as the app asked until HEN exits.
+void LayeredFsController::saveSignaturePatchSetting(bool on) const {
+    const char* text = on ? "on\n" : "off\n";
+    const size_t size = std::strlen(text);
+    SdWriter writer;
+    if (R_SUCCEEDED(writer.begin(fs_root_, SignaturePatchSettingPath, size)) &&
+        R_SUCCEEDED(writer.write(text, size)))
+        writer.finish();
 }
 
 bool LayeredFsController::signaturePatches() const {
@@ -413,7 +445,7 @@ void LayeredFsController::checkHealth() {
 
 /// Writes one line that says whether mods are on, and if not, why. With
 /// mods on, another says where the last game's were read from, and another
-/// that the signature patches are on, while they are.
+/// that the signature patches are on, or that turning them on failed.
 void LayeredFsController::writeStatusFile() const {
     char text[384];
     const HenLayeredFsStatus& status = status_;
@@ -475,10 +507,17 @@ void LayeredFsController::writeStatusFile() const {
         break;
     }
     if (length <= 0) return;
-    if (signaturePatches() && static_cast<size_t>(length) < sizeof(text)) {
+    if (status.phase == HenLayeredFsPhase_Ready &&
+        (signaturePatches() || R_FAILED(signature_patches_result_)) &&
+        static_cast<size_t>(length) < sizeof(text)) {
         const size_t used = static_cast<size_t>(length);
-        const int more = std::snprintf(text + used, sizeof(text) - used,
-                                       "Signature patches: on\n");
+        const int more = signaturePatches() ?
+            std::snprintf(text + used, sizeof(text) - used,
+                          "Signature patches: on\n") :
+            std::snprintf(text + used, sizeof(text) - used,
+                          "Signature patches: off. Turning them on failed "
+                          "(result 0x%x).\n",
+                          static_cast<unsigned>(signature_patches_result_));
         if (more > 0) length += more;
     }
     const size_t size = static_cast<size_t>(length) < sizeof(text) ?
@@ -560,6 +599,10 @@ void LayeredFsController::stepInstallation() {
                 status_.codefs_binding_table =
                     plan->codefs_binding_table;
                 status_.phase = HenLayeredFsPhase_Ready;
+                if (signaturePatchSetting()) {
+                    signature_patches_result_ =
+                        installation_->installSignaturePatches();
+                }
                 writeStatusFile();
             }
         }

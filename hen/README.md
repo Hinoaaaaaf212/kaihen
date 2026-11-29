@@ -37,7 +37,7 @@ version 14:
 | 24 `GetLayeredFsStatus` | the built-in LayeredFS resident's status |
 | 25 `GetApplicationLaunchStatus` | the application creation hook and the last resume |
 | 26 `GetCurrentGameProcessHandle` | a copy of the current application's retained process handle, when RO has supplied one |
-| 27 `SetSignaturePatches` | nothing; takes a `u32` that turns LayeredFS's signature patches on or off |
+| 27 `SetSignaturePatches` | nothing; takes a `u32` that turns LayeredFS's signature patches on or off, now and at HEN's later starts |
 | 28 `GetSignaturePatches` | a `u32`: 1 while the signature patches are on |
 
 The FS root is already initialized. libounce installs it as the `fsp-srv`

@@ -43,8 +43,8 @@ class LayeredFsController {
     /// The reply of GetApplicationLaunchStatus.
     HenApplicationLaunchStatus launchStatus() const;
 
-    /// Turns the signature patches on or off, once LayeredFS is ready. They
-    /// are off after every start of HEN.
+    /// Turns the signature patches on or off, once LayeredFS is ready, and
+    /// keeps the choice for HEN's later starts.
     Result setSignaturePatches(bool on);
     bool signaturePatches() const;
 
@@ -71,6 +71,8 @@ class LayeredFsController {
     void disable(HenLayeredFsDisabledReason reason, Result result);
     void checkHealth();
     void writeStatusFile() const;
+    bool signaturePatchSetting() const;
+    void saveSignaturePatchSetting(bool on) const;
 
     GameArm& game_;
     SmProxy& sm_proxy_;
@@ -93,4 +95,6 @@ class LayeredFsController {
     bool last_has_image_ = false;
     u32 last_image_parts_ = 0;
     bool last_image_replaces_ = false;
+    /// How the last try to turn the signature patches on went.
+    Result signature_patches_result_ = 0;
 };
