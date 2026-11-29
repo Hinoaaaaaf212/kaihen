@@ -362,11 +362,11 @@ bool LayeredFsInstallation::fillResidentSlots(u8* image,
                 text_base + plan.codefs_hooks[index].continuation))
             return false;
     }
-    if (signature_patches_requested_ &&
-        (!builtin_image_.setSlot(image, ResidentSlot::SignaturePatches, 1) ||
-         !builtin_image_.setSlot(
-             image, ResidentSlot::NcaReaderOriginal,
-             text_base + LayeredFs::NcaReaderContinuation)))
+    if (!builtin_image_.setSlot(image, ResidentSlot::SignaturePatches,
+                                text_base + LayeredFs::NcaReaderFunction) ||
+        !builtin_image_.setSlot(
+            image, ResidentSlot::NcaReaderOriginal,
+            text_base + LayeredFs::NcaReaderContinuation))
         return false;
     return true;
 }
@@ -627,13 +627,17 @@ Result LayeredFsInstallation::activateForwarding() {
 }
 
 Result LayeredFsInstallation::installSignaturePatches() {
-    if (!signature_patches_requested_ || !forwarding_active_)
-        return InvalidState;
+    if (!forwarding_active_ || !ro_) return InvalidState;
     if (!builtin_image_.hasEntry(ResidentEntry::NcaReader))
         return InvalidState;
     return LayeredFs::installSignaturePatches(
         ro_, fs_process_, plan_.image.text_base,
         residentEntry(ResidentEntry::NcaReader), &signature_patches_);
+}
+
+Result LayeredFsInstallation::removeSignaturePatches() {
+    if (!ro_) return InvalidState;
+    return LayeredFs::removeSignaturePatches(ro_, &signature_patches_);
 }
 
 Result LayeredFsInstallation::restoreNativeEntries() {

@@ -400,6 +400,21 @@ void HenServer::serveHomebrewCommand(const ReceivedRequest& request, u32 index,
     case HenHomebrewCommand_GetCurrentGameProcessHandle:
         reply.result = getCurrentGameProcessHandle(&reply.copy_handle);
         break;
+    case HenHomebrewCommand_SetSignaturePatches: {
+        u32 on = 0;
+        if (request.data_size < sizeof(on)) {
+            break;
+        }
+        std::memcpy(&on, request.data, sizeof(on));
+        reply.result = layeredfs_.setSignaturePatches(on != 0);
+        break;
+    }
+    case HenHomebrewCommand_GetSignaturePatches: {
+        const u32 on = layeredfs_.signaturePatches() ? 1 : 0;
+        reply.result = 0;
+        reply.setData(on);
+        break;
+    }
     case HenHomebrewCommand_GetServiceManager:
         // A session of the program's own on the SM proxy, never the master:
         // SM closes a session after a malformed request, and the master

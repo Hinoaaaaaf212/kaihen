@@ -67,9 +67,11 @@ time an NRO loads.
 
 ## Signature patches
 
-These are off unless the empty file
-`sdmc:/kaihen/layeredfs/signature_patches` exists when HEN starts.
-`status.txt` says whether they are on. They need LayeredFS on.
+These are off when HEN starts. A homebrew app turns them on and off with
+`henSetSignaturePatches` (`libkaihen/include/kaihen.h`), and they change at
+once; `henGetSignaturePatches` and `status.txt` say whether they are on.
+They need LayeredFS on. A game that needs them must be started while they
+are on, and fails if they go off while it runs.
 
 With them, FS opens a Switch 1 format NCA whose header fails its signature
 check, such as an installed game that was converted to standard crypto.
@@ -97,7 +99,6 @@ zero bytes. The next time the game starts, FS's `0x1a4` bytes for it are
 written at 0, the size of its `main.npdm` at `0x1a4` and `main.npdm` at
 `0x1a8`. The file is never created or resized. Once filled, it is written
 again only when FS's bytes for the game have changed, as after an update.
-If installing the patches failed, this still works.
 
 ## Limits
 
@@ -220,7 +221,11 @@ byte. The hook has the shape of the CodeFS ones, but its spans are the
 padding after three functions near the reader, not part of a plan.
 
 HEN compares the code at all four places first, and writes nothing unless
-all of it matches.
+all of it matches. It installs them when a homebrew app asks
+(`HenHomebrewCommand_SetSignaturePatches`) and removes them the same way;
+the hook's spans stay and are used again. The reader's entry branch goes in
+last and comes out first, and the resident does its part only while that
+branch is there.
 
 The resident's Mount hook then looks for the hash FS computed in the game's
 `code_verification.bin` and, if a record has it, replaces the block FS

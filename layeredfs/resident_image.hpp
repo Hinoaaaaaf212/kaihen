@@ -73,7 +73,8 @@ enum class ResidentSlot : std::uint32_t {
     FsBlockAllocate,
     FsBlockRelease,
     FsBlockManager,
-    /// Nonzero when signature patches are on (code_verification.hpp).
+    /// FS's NCA reader function. The resident reads its first instruction
+    /// to tell whether signature patches are on (nca_reader.hpp).
     SignaturePatches,
     /// The continuation of FS's NCA reader function (nca_reader.hpp).
     NcaReaderOriginal,

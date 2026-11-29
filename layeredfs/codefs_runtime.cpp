@@ -119,6 +119,16 @@ CodeFsDirectoryMethods directoryMethods() {
     };
 }
 
+/// HEN turns signature patches on and off while games run. The reader
+/// function's entry branch is the last thing it installs and the first it
+/// removes, so the patches are on exactly while that branch is there.
+bool signaturePatchesOn() {
+    const auto* entry =
+        reinterpret_cast<const uint32_t*>(layeredfsSignaturePatches);
+    return entry && __atomic_load_n(entry, __ATOMIC_RELAXED) ==
+                        NcaReaderEntryBranch;
+}
+
 /// Write and Flush come from the file's own method table: retain, release,
 /// two more, then Read, Write, Flush, SetSize and GetSize. They are used
 /// only on a file whose table has FS's file release and size functions in
@@ -182,7 +192,7 @@ extern "C" void layeredfsObserveCodeFsMount(
 
     // Mount's third argument is the buffer FS has just filled for Loader.
     // It is saved as FS made it, before a record replaces it.
-    if (layeredfsSignaturePatches) {
+    if (signaturePatchesOn()) {
         saveSignatureData(filesystem, layeredfsSdFilesystem,
                           requested_program_id, fileMethods(),
                           {writeFile, flushFile}, verification);

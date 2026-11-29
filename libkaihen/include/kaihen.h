@@ -118,6 +118,23 @@ NX_INLINE Result henGetLayeredFsStatus(Service* s, HenLayeredFsStatus* out) {
     return serviceDispatchOut(s, HenHomebrewCommand_GetLayeredFsStatus, *out);
 }
 
+/// Turns LayeredFS's signature patches on or off, at once. They are off
+/// when HEN starts. A game that needs them fails if they go off while it
+/// runs.
+NX_INLINE Result henSetSignaturePatches(Service* s, bool on) {
+    const u32 value = on ? 1 : 0;
+    return serviceDispatchIn(s, HenHomebrewCommand_SetSignaturePatches, value);
+}
+
+/// Reports whether LayeredFS's signature patches are on.
+NX_INLINE Result henGetSignaturePatches(Service* s, bool* out_on) {
+    u32 value = 0;
+    const Result rc = serviceDispatchOut(
+        s, HenHomebrewCommand_GetSignaturePatches, value);
+    if (R_SUCCEEDED(rc)) *out_on = value != 0;
+    return rc;
+}
+
 NX_INLINE Result henGetApplicationLaunchStatus(Service* s,
                                                 HenApplicationLaunchStatus* out) {
     return serviceDispatchOut(s, HenHomebrewCommand_GetApplicationLaunchStatus, *out);

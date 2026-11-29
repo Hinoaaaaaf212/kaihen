@@ -10,7 +10,7 @@
 #include <switch/types.h>
 
 /// The version of HEN's protocol, in HenStatus::protocol_version.
-#define HEN_PROTOCOL_VERSION 13
+#define HEN_PROTOCOL_VERSION 14
 
 #define HEN_PLUGIN_NAME_SIZE 64
 #define HEN_MAX_PLUGINS 16
@@ -103,6 +103,12 @@ typedef enum {
     /// Returns a COPY of the current application's process handle when RO
     /// has supplied that handle to HEN. Otherwise returns NotFound.
     HenHomebrewCommand_GetCurrentGameProcessHandle = 26,
+    /// Takes a u32: nonzero turns LayeredFS's signature patches on, zero
+    /// turns them off. Returns once FS's code is changed, with the result.
+    /// They are off when HEN starts, and need LayeredFS to be ready.
+    HenHomebrewCommand_SetSignaturePatches = 27,
+    /// Returns a u32: 1 while the signature patches are on, otherwise 0.
+    HenHomebrewCommand_GetSignaturePatches = 28,
 } HenHomebrewCommand;
 
 typedef struct {

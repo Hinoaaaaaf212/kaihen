@@ -78,15 +78,16 @@ class LayeredFsInstallation {
     /// Restores all entry branches. Staged code and aliases remain in FS
     /// until its process exits because an in-flight worker may use them.
     Result restoreNativeEntries();
-    /// Turns signature patches on for this installation: the resident is
-    /// staged with its part enabled. Call it before stageMapped().
-    void requestSignaturePatches() { signature_patches_requested_ = true; }
     /// Patches FS's signature checks and hooks its NCA reader
     /// (signature_patches.hpp), once forwarding is active. A failure
     /// leaves FS's code and LayeredFS as they were. The resident's part
-    /// follows the request, not this result: without the patches it has no
-    /// changed header to give data for, and still fills signature_data.bin.
+    /// runs while the reader's entry branch is in place.
     Result installSignaturePatches();
+    /// Takes them back. They can be installed again.
+    Result removeSignaturePatches();
+    bool signaturePatchesOn() const {
+        return signature_patches_.reader_entry.active;
+    }
     Result pulse();
     const LayeredFsInstallPlan* plan() const;
     bool tailInstalled() const;
@@ -152,7 +153,6 @@ class LayeredFsInstallation {
     LayeredFs::OpenHooks open_hooks_ = {};
     LayeredFs::CodeFsHooks codefs_hooks_ = {};
     LayeredFs::SignaturePatches signature_patches_ = {};
-    bool signature_patches_requested_ = false;
     FsFileSystem sd_ = {};
     /// The tables of the embedded tail and built-in resident images.
     LayeredFs::ResidentImage tail_image_;

@@ -44,7 +44,7 @@ constexpr u8 Nop[4] = {0x1f, 0x20, 0x03, 0xd5};
 
 /// The reader function: PACIBSP, its frame, and the branches on the content
 /// attributes in w4.
-constexpr u64 NcaReaderTarget = 0x2de60;
+constexpr u64 NcaReaderTarget = NcaReaderFunction;
 constexpr u8 NcaReaderCode[32] = {
     0x7f, 0x23, 0x03, 0xd5, 0xff, 0x03, 0x01, 0xd1,
     0xfd, 0x7b, 0x02, 0xa9, 0xf4, 0x4f, 0x03, 0xa9,
@@ -53,6 +53,10 @@ constexpr u8 NcaReaderCode[32] = {
 };
 /// B to the gateway.
 constexpr u8 NcaReaderEntryPatch[4] = {0x5c, 0x00, 0x00, 0x14};
+static_assert((NcaReaderEntryPatch[0] | NcaReaderEntryPatch[1] << 8 |
+               NcaReaderEntryPatch[2] << 16 |
+               static_cast<u32>(NcaReaderEntryPatch[3]) << 24) ==
+              NcaReaderEntryBranch);
 
 // The hook's spans are the zero padding after three functions near the
 // reader. A plan's gateway is 32 bytes; no padding here is that long, so

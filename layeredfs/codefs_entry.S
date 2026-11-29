@@ -127,10 +127,11 @@ layeredfsCodeFsFileReleaseOriginal: .quad 0
 layeredfsSdFilesystem: .quad 0
 .global layeredfsCodeFsBindings
 layeredfsCodeFsBindings: .quad 0
-/* Nonzero when the user turned signature patches on. */
+/* FS's NCA reader function. Its first instruction is the hook's branch
+ * while signature patches are on. */
 .global layeredfsSignaturePatches
 layeredfsSignaturePatches: .quad 0
-/* FS's NCA reader function, hooked only with signature patches on. */
+/* The continuation of that function, for the hook to call. */
 .global layeredfsNcaReaderOriginal
 layeredfsNcaReaderOriginal: .quad 0
 

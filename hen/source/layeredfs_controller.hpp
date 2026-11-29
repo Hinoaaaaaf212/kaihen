@@ -43,6 +43,11 @@ class LayeredFsController {
     /// The reply of GetApplicationLaunchStatus.
     HenApplicationLaunchStatus launchStatus() const;
 
+    /// Turns the signature patches on or off, once LayeredFS is ready. They
+    /// are off after every start of HEN.
+    Result setSignaturePatches(bool on);
+    bool signaturePatches() const;
+
     /// Deletes the installation and closes its RO session. HEN calls it
     /// before it closes the FS root and SM session that they came from.
     void closeInstallation();
@@ -63,7 +68,6 @@ class LayeredFsController {
 
     // Status
     bool switchedOffByUser(Result* out_result) const;
-    bool signaturePatchesRequested() const;
     void disable(HenLayeredFsDisabledReason reason, Result result);
     void checkHealth();
     void writeStatusFile() const;
@@ -89,8 +93,4 @@ class LayeredFsController {
     bool last_has_image_ = false;
     u32 last_image_parts_ = 0;
     bool last_image_replaces_ = false;
-    /// Signature patches: whether the user asked for them, and how
-    /// installing them went.
-    bool signature_patches_requested_ = false;
-    Result signature_patches_result_ = 0;
 };
