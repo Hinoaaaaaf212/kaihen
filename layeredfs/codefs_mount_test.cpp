@@ -221,8 +221,9 @@ int main() {
     assert(!native_directory.open && !loose_directory.open);
     assert(!workspace.has_package);
 
-    // A main.npdm in the exefs folder is used when its signed part and
-    // program ID are the game's own.
+    // A main.npdm in the exefs folder is used when its ACID and ACI0 are
+    // the game's own.
+    policy[0x74] = 0x20;
     policy[0x78] = 0xa0;
     policy[0x7c] = 0x60;
     std::memset(policy + 0xa0, 0x5a, 0x60);
@@ -250,13 +251,18 @@ int main() {
            npdm->source == CodeFsSource::Native);
     loose_policy[0x85] ^= 1;
 
-    loose_policy[0xf0] ^= 1;
-    result = prepareCodeFsMount(&native_fs, &sd_fs, program_id, file_methods,
-                                directory_methods, &workspace);
-    npdm = findCodeFsViewEntry(workspace.view, workspace.view_count,
-                               "/main.npdm");
-    assert(result.status == CodeFsMountStatus::Ready && npdm &&
-           npdm->source == CodeFsSource::Native);
+    // Neither with another program ID, nor with any other byte of ACI0.
+    for (const size_t changed : {size_t{0xf0}, size_t{0xff}}) {
+        loose_policy[changed] ^= 1;
+        result = prepareCodeFsMount(&native_fs, &sd_fs, program_id,
+                                    file_methods, directory_methods,
+                                    &workspace);
+        npdm = findCodeFsViewEntry(workspace.view, workspace.view_count,
+                                   "/main.npdm");
+        assert(result.status == CodeFsMountStatus::Ready && npdm &&
+               npdm->source == CodeFsSource::Native);
+        loose_policy[changed] ^= 1;
+    }
     loose_policy.clear();
 
     // A stub hides a native module.

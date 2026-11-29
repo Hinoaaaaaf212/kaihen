@@ -51,7 +51,7 @@ struct CodeFsViewSources {
     const char* const* stubs;
     size_t stub_count;
     /// True when the loose main.npdm may replace the native one: the caller
-    /// found the native signed part in it (sameSignedCodeFsPolicy).
+    /// found the native ACID and ACI0 in it (sameSignedCodeFsPolicy).
     bool loose_policy = false;
 };
 

@@ -28,11 +28,12 @@ bool readExact(void* file, const CodeFsFileMethods& methods, int64_t offset,
     return true;
 }
 
-/// Where a main.npdm has its ACID and its ACI0's first 0x20 bytes.
+/// Where a main.npdm has its ACID and its ACI0.
 struct PolicyLayout {
     uint32_t acid_offset;
     uint32_t acid_size;
     uint32_t aci_offset;
+    uint32_t aci_size;
 };
 
 bool readPolicyLayout(void* file, const CodeFsFileMethods& methods,
@@ -46,10 +47,12 @@ bool readPolicyLayout(void* file, const CodeFsFileMethods& methods,
         return false;
     const uint32_t size = static_cast<uint32_t>(file_size);
     layout->aci_offset = read32(meta + 0x70);
+    layout->aci_size = read32(meta + 0x74);
     layout->acid_offset = read32(meta + 0x78);
     layout->acid_size = read32(meta + 0x7c);
     return layout->aci_offset >= sizeof(meta) && layout->aci_offset <= size &&
-           size - layout->aci_offset >= 0x20 &&
+           layout->aci_size >= 0x20 &&
+           layout->aci_size <= size - layout->aci_offset &&
            layout->acid_offset >= sizeof(meta) &&
            layout->acid_offset <= size && layout->acid_size &&
            layout->acid_size <= size - layout->acid_offset;
@@ -89,17 +92,17 @@ bool sameSignedCodeFsPolicy(void* filesystem, void* other_filesystem,
     CodeFsFileOutput other_output = {&other};
     PolicyLayout layout = {};
     PolicyLayout other_layout = {};
-    // ACI0 has its magic at 0 and the program ID at 0x10.
     const bool same =
         !methods.open(filesystem, &output, "/main.npdm", 1) && file &&
         !methods.open(other_filesystem, &other_output, other_path, 1) &&
         other && readPolicyLayout(file, methods, &layout) &&
         readPolicyLayout(other, methods, &other_layout) &&
         layout.acid_size == other_layout.acid_size &&
+        layout.aci_size == other_layout.aci_size &&
         sameBytes(file, layout.acid_offset, other, other_layout.acid_offset,
                   layout.acid_size, methods) &&
         sameBytes(file, layout.aci_offset, other, other_layout.aci_offset,
-                  0x18, methods);
+                  layout.aci_size, methods);
     if (other) methods.release(other);
     if (file) methods.release(file);
     return same;

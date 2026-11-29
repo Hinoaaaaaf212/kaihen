@@ -60,13 +60,26 @@ SignatureDataStatus save(void* target, void* policy,
     if (!readExact(target, methods, SignatureDataPolicySizeOffset, saved,
                    sizeof(saved)))
         return SignatureDataStatus::ReadFailed;
-    if (saved[0] | saved[1] | saved[2] | saved[3])
-        return SignatureDataStatus::AlreadySaved;
     if (policy_size < 0x80 ||
         policy_size > static_cast<int64_t>(SignatureDataMaxPolicySize))
         return SignatureDataStatus::InvalidPolicy;
     if (room - static_cast<int64_t>(SignatureDataPolicyOffset) < policy_size)
         return SignatureDataStatus::TooSmall;
+    if (saved[0] | saved[1] | saved[2] | saved[3]) {
+        uint8_t block[CodeVerificationSize];
+        if (!readExact(target, methods, 0, block, sizeof(block)))
+            return SignatureDataStatus::ReadFailed;
+        const auto* current = static_cast<const uint8_t*>(verification->data);
+        uint8_t difference = 0;
+        for (size_t index = 0; index < sizeof(block); index++)
+            difference |= block[index] ^ current[index];
+        if (!difference) return SignatureDataStatus::AlreadySaved;
+        const uint8_t unset[4] = {};
+        if (!write(target, writer, SignatureDataPolicySizeOffset, unset,
+                   sizeof(unset)) ||
+            writer.flush(target))
+            return SignatureDataStatus::WriteFailed;
+    }
 
     for (int64_t position = 0; position < policy_size;) {
         uint8_t bytes[0x100];

@@ -481,7 +481,8 @@ void LayeredFsController::writeStatusFile() const {
                           "Signature patches: on\n") :
             std::snprintf(text + used, sizeof(text) - used,
                           "Signature patches: off. Installing them failed "
-                          "(result 0x%x).\n",
+                          "(result 0x%x). signature_data.bin is still "
+                          "filled.\n",
                           static_cast<unsigned>(signature_patches_result_));
         if (more > 0) length += more;
     }

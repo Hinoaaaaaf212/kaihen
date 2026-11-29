@@ -639,7 +639,9 @@ Result LayeredFsInstallation::installSignaturePatches() {
 Result LayeredFsInstallation::restoreNativeEntries() {
     if (!tail_attempted_) return 0;
     if (!ro_) return InvalidState;
-    R_TRY(LayeredFs::removeSignaturePatches(ro_, &signature_patches_));
+    // The hooks below are restored whether or not these could be.
+    const Result signature_result =
+        LayeredFs::removeSignaturePatches(ro_, &signature_patches_);
     if (codefs_hooks_.count >= LayeredFs::CodeFsStagingPatchCount)
         R_TRY(LayeredFs::removeCodeFsEntryHooks(ro_, &codefs_hooks_));
     if (open_hooks_.count >= 12)
@@ -650,7 +652,7 @@ Result LayeredFsInstallation::restoreNativeEntries() {
         R_TRY(LayeredFs::removeEntryHooks(ro_, &tail_hooks_));
     forwarding_active_ = false;
     tail_installed_ = false;
-    return 0;
+    return signature_result;
 }
 
 Result LayeredFsInstallation::pulse() {

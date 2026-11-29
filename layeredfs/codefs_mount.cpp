@@ -148,7 +148,7 @@ void splitStubs(CodeFsMountWorkspace* workspace, size_t* loose_count,
     }
 }
 
-/// True when the exefs folder has a main.npdm with the native signed part.
+/// True when the exefs folder has a main.npdm with the native ACID and ACI0.
 bool hasLoosePolicy(void* native_filesystem, void* sd_filesystem,
                     const CodeFsFileMethods& methods,
                     const CodeFsMountWorkspace* workspace,

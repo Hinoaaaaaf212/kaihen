@@ -83,7 +83,9 @@ class LayeredFsInstallation {
     void requestSignaturePatches() { signature_patches_requested_ = true; }
     /// Patches FS's signature checks and hooks its NCA reader
     /// (signature_patches.hpp), once forwarding is active. A failure
-    /// leaves FS's code and LayeredFS as they were.
+    /// leaves FS's code and LayeredFS as they were. The resident's part
+    /// follows the request, not this result: without the patches it has no
+    /// changed header to give data for, and still fills signature_data.bin.
     Result installSignaturePatches();
     Result pulse();
     const LayeredFsInstallPlan* plan() const;

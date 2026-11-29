@@ -154,12 +154,33 @@ int main() {
     assert(std::memcmp(before_size_field.data() + SignatureDataPolicyOffset,
                        policy.bytes.data(), 0x345) == 0);
 
-    // A filled file is left alone.
+    // A filled file is left alone while FS's block is the same.
     const std::vector<uint8_t> filled = target.bytes;
-    std::memset(block, 0xc2, sizeof(block));
     writes = 0;
     assert(save() == SignatureDataStatus::AlreadySaved);
     assert(writes == 0 && target.bytes == filled);
+
+    // After an update FS's block differs. If the size field cannot be
+    // cleared the file stays as it was; otherwise it is filled again.
+    block[0x17] ^= 1;
+    policy.bytes[3] ^= 0xff;
+    fail_write_at = 0;
+    assert(save() == SignatureDataStatus::WriteFailed);
+    assert(target.bytes == filled);
+    fail_write_at = SIZE_MAX;
+    writes = 0;
+    target.flushes = 0;
+    assert(save() == SignatureDataStatus::Saved);
+    assert(std::memcmp(target.bytes.data(), block, sizeof(block)) == 0);
+    assert(sizeField() == 0x345);
+    assert(std::memcmp(target.bytes.data() + SignatureDataPolicyOffset,
+                       policy.bytes.data(), 0x345) == 0);
+    assert(target.flushes == 3);
+    // A write that fails while it is filled again leaves it unfilled.
+    block[0x17] ^= 1;
+    fail_write_at = writes + 1;
+    assert(save() == SignatureDataStatus::WriteFailed);
+    assert(sizeField() == 0);
 
     // Short reads are continued, and a file of exactly the size is enough.
     reset(SignatureDataPolicyOffset + 0x345, 0x345);

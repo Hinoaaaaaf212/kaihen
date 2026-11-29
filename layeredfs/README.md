@@ -18,8 +18,8 @@ digits set to `000`:
   ID, which starts with `01`: the same folder name as Atmosphère's.
 
 To find a game's folder, launch the game once and read
-`sdmc:/kaihen/layeredfs/status.txt`. Its last line names the folder that
-the game's mods were read from.
+`sdmc:/kaihen/layeredfs/status.txt`. The line that starts with `Last game`
+names the folder that the game's mods were read from.
 
 ## What a mod can replace
 
@@ -30,15 +30,15 @@ In a game's folder:
 | `romfs/` | Each file replaces the game's RomFS file at the same path, or adds a new file. The game's installed update is applied first. A mod cannot remove a file. |
 | `romfs.bin` | A RomFS image. Its files replace or add to the game's, and files in `romfs/` take precedence over it. |
 | `romfs.bin/00`, `romfs.bin/01`, ... | The same image split into parts, for FAT32 cards: a folder named `romfs.bin` with the parts in order. Up to 64 parts, of any size. |
-| `romfs.replace` | An empty file. With it, `romfs.bin` replaces the game's RomFS instead of adding to it, so a mod can remove files. The image must be a complete RomFS. |
+| `romfs.replace` | An empty file. With it, `romfs.bin` replaces the game's RomFS instead of adding to it, so a mod can remove files. The image must be a complete RomFS. Only its header is checked. |
 | `exefs/` | Each file replaces the game's code file of that name (`main`, `rtld`, `sdk`, `subsdk0` and so on). A file named `<name>.stub` removes the game's `<name>`. |
 | `exefs.nsp` | An ExeFS package (PFS0) that replaces all of the game's code files. The files and stubs in `exefs/` apply over it. |
 
 The system checks the signature in `main.npdm`, so the game's own is used
 and cannot be removed. A `main.npdm` in `exefs/` replaces it only if its
-signed part (ACID) and program ID are the same as the game's. Such a file
-can change what the signature doesn't cover, like the main thread's stack
-size. One in `exefs.nsp` is ignored.
+ACID and ACI0 are the same as the game's. Such a file can only change the
+fields before them, like the main thread's stack size. One in `exefs.nsp`
+is ignored.
 
 Patches named by build ID work as in Atmosphère:
 
@@ -95,8 +95,9 @@ A tool that needs an installed game's own signature data can get it with
 `signature_data.bin` in that game's folder. Make the file with `0x4000`
 zero bytes. The next time the game starts, FS's `0x1a4` bytes for it are
 written at 0, the size of its `main.npdm` at `0x1a4` and `main.npdm` at
-`0x1a8`. The file is never created or resized, and once the size is set it
-is not written again.
+`0x1a8`. The file is never created or resized. Once filled, it is written
+again only when FS's bytes for the game have changed, as after an update.
+If installing the patches failed, this still works.
 
 ## Limits
 
@@ -195,8 +196,8 @@ game's code (`codefs_runtime.cpp`, `codefs_mount.cpp`). It reads the game's
 view takes, in order of precedence, a loose file, a stub that hides the
 name, a member of `exefs.nsp`, and the native file (`codefs_view.cpp`).
 `main.npdm` comes from the game, because Loader checks its signature. A
-loose one is taken only when its ACID and ACI0 program ID are the native
-file's (`signed_policy.cpp`).
+loose one is taken only when its ACID and ACI0 are the native file's
+(`signed_policy.cpp`).
 
 The view is bound to that CodeFS object (`codefs_bindings`) until its final
 release. A package member is a window into `exefs.nsp`
