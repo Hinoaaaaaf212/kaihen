@@ -113,11 +113,14 @@ Result LayeredFsController::setSignaturePatches(bool on) {
     const bool was_on = installation_->signaturePatchesOn();
     const Result was_result = signature_patches_result_;
     // Removing also takes back what a failed removal left.
+    const ounce::RetainedMemoryConfig& memory = game_.memoryChannel();
     Result result = 0;
     if (!on)
-        result = installation_->removeSignaturePatches();
+        result = installation_->removeSignaturePatches(
+            memory.storage, memory.pointer_offset, memory.data_offset);
     else if (!was_on)
-        result = installation_->installSignaturePatches();
+        result = installation_->installSignaturePatches(
+            memory.storage, memory.pointer_offset, memory.data_offset);
     signature_patches_result_ = on ? result : 0;
     if (installation_->signaturePatchesOn() != was_on ||
         signature_patches_result_ != was_result)
@@ -607,8 +610,12 @@ void LayeredFsController::stepInstallation() {
                     plan->codefs_binding_table;
                 status_.phase = HenLayeredFsPhase_Ready;
                 if (signaturePatchSetting()) {
+                    const ounce::RetainedMemoryConfig& channel =
+                        game_.memoryChannel();
                     signature_patches_result_ =
-                        installation_->installSignaturePatches();
+                        installation_->installSignaturePatches(
+                            channel.storage, channel.pointer_offset,
+                            channel.data_offset);
                 }
                 writeStatusFile();
             }

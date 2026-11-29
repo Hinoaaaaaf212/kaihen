@@ -362,9 +362,7 @@ bool LayeredFsInstallation::fillResidentSlots(u8* image,
                 text_base + plan.codefs_hooks[index].continuation))
             return false;
     }
-    if (!builtin_image_.setSlot(image, ResidentSlot::SignaturePatches,
-                                text_base + LayeredFs::NcaReaderFunction) ||
-        !builtin_image_.setSlot(
+    if (!builtin_image_.setSlot(
             image, ResidentSlot::NcaReaderOriginal,
             text_base + LayeredFs::NcaReaderContinuation))
         return false;
@@ -626,17 +624,54 @@ Result LayeredFsInstallation::activateForwarding() {
     return 0;
 }
 
-Result LayeredFsInstallation::installSignaturePatches() {
-    if (!forwarding_active_ || !ro_) return InvalidState;
-    if (!builtin_image_.hasEntry(ResidentEntry::NcaReader))
-        return InvalidState;
-    return LayeredFs::installSignaturePatches(
-        ro_, fs_process_, plan_.image.text_base,
-        residentEntry(ResidentEntry::NcaReader), &signature_patches_);
+namespace {
+
+/// Tells the resident whether the signature patches are in FS: the flag in
+/// the CodeFS binding table, which is in FS's heap.
+Result writeSignatureFlag(u64 binding_table, bool on, Handle storage,
+                          s64 pointer_offset, s64 data_offset) {
+    if (!binding_table) return InvalidState;
+    const u64 address = binding_table +
+        offsetof(LayeredFs::CodeFsBindingTable, signature_patches);
+    const u32 value = on ? 1 : 0;
+    LayeredFsHeapChannel channel(storage, pointer_offset, data_offset);
+    R_TRY(channel.begin());
+    Result result = channel.write(address, &value, sizeof(value));
+    u32 observed = ~value;
+    if (R_SUCCEEDED(result))
+        result = channel.read(address, &observed, sizeof(observed));
+    if (R_SUCCEEDED(result) && observed != value) result = InvalidState;
+    const Result restore = channel.restore();
+    return R_FAILED(result) ? result : restore;
 }
 
-Result LayeredFsInstallation::removeSignaturePatches() {
+} // namespace
+
+Result LayeredFsInstallation::installSignaturePatches(
+    Handle storage, s64 pointer_offset, s64 data_offset) {
+    if (!forwarding_active_ || !ro_ || !memory_channel_safe_)
+        return InvalidState;
+    if (!builtin_image_.hasEntry(ResidentEntry::NcaReader))
+        return InvalidState;
+    R_TRY(LayeredFs::installSignaturePatches(
+        ro_, fs_process_, plan_.image.text_base,
+        residentEntry(ResidentEntry::NcaReader), &signature_patches_));
+    // The resident starts its part once everything in FS's code is in.
+    const Result result = writeSignatureFlag(
+        plan_.codefs_binding_table, true, storage, pointer_offset,
+        data_offset);
+    if (R_FAILED(result))
+        LayeredFs::removeSignaturePatches(ro_, &signature_patches_);
+    return result;
+}
+
+Result LayeredFsInstallation::removeSignaturePatches(
+    Handle storage, s64 pointer_offset, s64 data_offset) {
     if (!ro_) return InvalidState;
+    // The resident stops first. If it cannot be told, the patches stay.
+    if (signature_patches_.reader_entry.active || signature_patches_.site_count)
+        R_TRY(writeSignatureFlag(plan_.codefs_binding_table, false, storage,
+                                 pointer_offset, data_offset));
     return LayeredFs::removeSignaturePatches(ro_, &signature_patches_);
 }
 

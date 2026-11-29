@@ -8,7 +8,7 @@
 namespace LayeredFs {
 
 inline constexpr size_t SignatureSiteCount = 3;
-inline constexpr size_t NcaReaderSpanCount = 3;
+inline constexpr size_t NcaReaderSpanCount = 2;
 
 /// A conditional branch in FS that leaves for an error after a signature
 /// check failed. Making it a NOP lets what was checked through.

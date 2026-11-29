@@ -12,8 +12,6 @@ extern "C" {
 extern void* layeredfsSdFilesystem __attribute__((visibility("hidden")));
 extern LayeredFs::CodeFsBindingTable* layeredfsCodeFsBindings
     __attribute__((visibility("hidden")));
-extern uintptr_t layeredfsSignaturePatches
-    __attribute__((visibility("hidden")));
 extern LayeredFs::NcaReaderCreate layeredfsNcaReaderOriginal
     __attribute__((visibility("hidden")));
 // FS functions, from HEN's profile of the FS image (codefs_entry.S).
@@ -119,14 +117,13 @@ CodeFsDirectoryMethods directoryMethods() {
     };
 }
 
-/// HEN turns signature patches on and off while games run. The reader
-/// function's entry branch is the last thing it installs and the first it
-/// removes, so the patches are on exactly while that branch is there.
+/// HEN turns signature patches on and off while games run, and says so in
+/// the binding table. FS's own code cannot be asked: its text is
+/// execute-only, and a read of it from here would fault.
 bool signaturePatchesOn() {
-    const auto* entry =
-        reinterpret_cast<const uint32_t*>(layeredfsSignaturePatches);
-    return entry && __atomic_load_n(entry, __ATOMIC_RELAXED) ==
-                        NcaReaderEntryBranch;
+    return layeredfsCodeFsBindings &&
+           __atomic_load_n(&layeredfsCodeFsBindings->signature_patches,
+                           __ATOMIC_RELAXED);
 }
 
 /// Write and Flush come from the file's own method table: retain, release,

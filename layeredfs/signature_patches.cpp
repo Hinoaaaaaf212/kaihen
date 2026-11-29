@@ -53,27 +53,31 @@ constexpr u8 NcaReaderCode[32] = {
 };
 /// B to the gateway.
 constexpr u8 NcaReaderEntryPatch[4] = {0x5c, 0x00, 0x00, 0x14};
-static_assert((NcaReaderEntryPatch[0] | NcaReaderEntryPatch[1] << 8 |
-               NcaReaderEntryPatch[2] << 16 |
-               static_cast<u32>(NcaReaderEntryPatch[3]) << 24) ==
-              NcaReaderEntryBranch);
 
-// The hook's spans are the zero padding after three functions near the
-// reader. A plan's gateway is 32 bytes; no padding here is that long, so
-// the gateway's target is a span of its own.
-constexpr u64 NcaReaderTargetSpan = 0x2fab0;
+// The hook's spans are the zero padding after two functions near the
+// reader, 16 bytes each.
 constexpr u64 NcaReaderGateway = 0x2dfd0;
-/// BTI JC; LDR x16, target span; BR x16.
-constexpr u8 NcaReaderGatewayImage[16] = {
-    0xdf, 0x24, 0x03, 0xd5, 0xf0, 0xd6, 0x00, 0x58,
-    0x00, 0x02, 0x1f, 0xd6, 0x00, 0x00, 0x00, 0x00,
-};
+/// The resident lies in FS's heap, below this.
+constexpr u64 GatewayTargetLimit = 1ull << 48;
 /// BTI JC; PACIBSP; B to the reader's second instruction.
 constexpr u8 NcaReaderContinuationImage[16] = {
     0xdf, 0x24, 0x03, 0xd5, 0x7f, 0x23, 0x03, 0xd5,
     0xc3, 0x02, 0x00, 0x14, 0x00, 0x00, 0x00, 0x00,
 };
 constexpr u8 ZeroSpan[16] = {};
+
+/// The gateway: MOVZ and two MOVK put the resident's entry in x16, and BR
+/// goes there. The target is in the instructions because FS's text is
+/// execute-only: a literal beside the gateway could not be loaded.
+void gatewayImage(u64 target, u8 (&image)[16]) {
+    const u32 words[4] = {
+        0xd2800010u | static_cast<u32>(target & 0xffff) << 5,
+        0xf2a00010u | static_cast<u32>(target >> 16 & 0xffff) << 5,
+        0xf2c00010u | static_cast<u32>(target >> 32 & 0xffff) << 5,
+        0xd61f0200u,
+    };
+    std::memcpy(image, words, sizeof(words));
+}
 
 Result stageSpan(Service* ro, Handle process, u64 address, const void* bytes,
                  SignaturePatches* patches) {
@@ -123,7 +127,8 @@ Result installSignaturePatches(Service* ro, Handle fs_process,
                                u64 fs_text_base, u64 reader_entry,
                                SignaturePatches* patches) {
     if (!ro || fs_process == INVALID_HANDLE || !fs_text_base ||
-        !reader_entry || !patches || patches->site_count ||
+        !reader_entry || reader_entry >= GatewayTargetLimit || !patches ||
+        patches->site_count ||
         patches->reader_entry.active ||
         (patches->reader_span_count &&
          patches->reader_span_count != NcaReaderSpanCount))
@@ -134,14 +139,10 @@ Result installSignaturePatches(Service* ro, Handle fs_process,
     Result rc = 0;
     // Spans left by an earlier installation are still the hook's.
     if (!patches->reader_span_count) {
-        u8 target[16] = {};
-        std::memcpy(target, &reader_entry, sizeof(reader_entry));
-        rc = stageSpan(ro, fs_process, fs_text_base + NcaReaderTargetSpan,
-                       target, patches);
-        if (R_SUCCEEDED(rc)) {
-            rc = stageSpan(ro, fs_process, fs_text_base + NcaReaderGateway,
-                           NcaReaderGatewayImage, patches);
-        }
+        u8 gateway[16] = {};
+        gatewayImage(reader_entry, gateway);
+        rc = stageSpan(ro, fs_process, fs_text_base + NcaReaderGateway,
+                       gateway, patches);
         if (R_SUCCEEDED(rc)) {
             rc = stageSpan(ro, fs_process,
                            fs_text_base + NcaReaderContinuation,

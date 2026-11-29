@@ -74,6 +74,9 @@ struct CodeFsBindingTable {
     uint32_t claim_lock;
     uint32_t directory_claim_lock;
     uint32_t file_claim_lock;
+    // Nonzero while HEN has the signature patches in FS. HEN sets it after
+    // the last of them is in and clears it before the first comes out.
+    uint32_t signature_patches;
     // HEN publishes its package donor object's base address before swapping
     // it into Loader's CodeFS row. FS methods receive its +8 interface.
     uint64_t excluded_donor_object;
@@ -81,6 +84,10 @@ struct CodeFsBindingTable {
     CodeFsDirectoryBinding directories[CodeFsDirectoryCapacity];
     CodeFsFileBinding files[CodeFsFileCapacity];
 };
+
+// The flag fills the padding before the donor object: nothing moved.
+static_assert(offsetof(CodeFsBindingTable, signature_patches) == 12);
+static_assert(offsetof(CodeFsBindingTable, excluded_donor_object) == 16);
 
 enum class CodeFsBindingLookup {
     Missing,

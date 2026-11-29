@@ -226,15 +226,18 @@ It also hooks the function that makes FS's NCA readers. The resident
 (`nca_reader`) calls the original, and when content with attributes 1 does
 not open, calls it again with attributes 0 and sets the reader's platform
 byte. The hook has the shape of the CodeFS ones, but its spans are the
-padding after three functions near the reader, not part of a plan.
+padding after two functions near the reader, not part of a plan, and its
+gateway has the target in its instructions: FS's text is execute-only
+there, so a literal could not be loaded.
 
 HEN compares the code at all four places first, and writes nothing unless
 all of it matches. It installs them when a homebrew app asks
 (`HenHomebrewCommand_SetSignaturePatches`), or at its start when the kept
 setting says so, and removes them when an app asks;
 the hook's spans stay and are used again. The reader's entry branch goes in
-last and comes out first, and the resident does its part only while that
-branch is there.
+last and comes out first. HEN then sets a flag in the CodeFS binding table,
+and clears it before it removes anything; the resident does its part only
+while the flag is set. The resident never reads FS's text.
 
 The resident's Mount hook then looks for the hash FS computed in the game's
 `code_verification.bin` and, if a record has it, replaces the block FS

@@ -82,9 +82,11 @@ class LayeredFsInstallation {
     /// (signature_patches.hpp), once forwarding is active. A failure
     /// leaves FS's code and LayeredFS as they were. The resident's part
     /// runs while the reader's entry branch is in place.
-    Result installSignaturePatches();
+    Result installSignaturePatches(Handle storage, s64 pointer_offset,
+                                   s64 data_offset);
     /// Takes them back. They can be installed again.
-    Result removeSignaturePatches();
+    Result removeSignaturePatches(Handle storage, s64 pointer_offset,
+                                  s64 data_offset);
     bool signaturePatchesOn() const {
         return signature_patches_.reader_entry.active;
     }

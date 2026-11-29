@@ -31,10 +31,9 @@ constexpr u8 ReaderCode[32] = {
 };
 constexpr u32 Nop = 0xd503201f;
 constexpr u32 Pacibsp = 0xd503237f;
-// The padding the hook's spans use, after three functions.
+// The padding the hook's spans use, after two functions.
 constexpr u64 Gateway = 0x2dfd0;
-constexpr u64 TargetSpan = 0x2fab0;
-constexpr u64 Spans[3] = {TargetSpan, Gateway, NcaReaderContinuation};
+constexpr u64 Spans[2] = {Gateway, NcaReaderContinuation};
 constexpr Result Refused = 0x1234;
 
 struct Record {
@@ -88,12 +87,17 @@ Result install(u64 address, const void* expected, const void* replacement,
 }
 
 bool spansStaged() {
-    u64 target = 0;
-    std::memcpy(&target, text.data() + TargetSpan, sizeof(target));
-    // The gateway loads its target from the span and jumps there; the
-    // continuation repeats the reader's first instruction and goes on.
-    return target == ResidentEntry && word(Gateway) == 0xd50324df &&
-           word(Gateway + 4) == 0x5800d6f0 && word(Gateway + 8) == 0xd61f0200 &&
+    // The gateway builds its target in x16 (MOVZ, MOVK, MOVK) and jumps
+    // there, reading nothing from FS's text; the continuation repeats the
+    // reader's first instruction and goes on.
+    const u64 target = (word(Gateway) >> 5 & 0xffff) |
+                       static_cast<u64>(word(Gateway + 4) >> 5 & 0xffff) << 16 |
+                       static_cast<u64>(word(Gateway + 8) >> 5 & 0xffff) << 32;
+    return target == ResidentEntry &&
+           (word(Gateway) & 0xffe0001f) == 0xd2800010 &&
+           (word(Gateway + 4) & 0xffe0001f) == 0xf2a00010 &&
+           (word(Gateway + 8) & 0xffe0001f) == 0xf2c00010 &&
+           word(Gateway + 12) == 0xd61f0200 &&
            word(NcaReaderContinuation) == 0xd50324df &&
            word(NcaReaderContinuation + 4) == Pacibsp &&
            word(NcaReaderContinuation + 8) ==
@@ -124,9 +128,9 @@ bool patchesAreIn() {
             return false;
     }
     // The entry branch reaches the gateway.
-    return word(NcaReaderFunction) == NcaReaderEntryBranch &&
-           NcaReaderFunction + (NcaReaderEntryBranch & 0x3ffffff) * 4 ==
-               Gateway &&
+    const uint32_t branch = word(NcaReaderFunction);
+    return branch >> 26 == 5 &&
+           NcaReaderFunction + (branch & 0x3ffffff) * 4 == Gateway &&
            !std::memcmp(text.data() + NcaReaderFunction + 4, ReaderCode + 4,
                         28);
 }
@@ -141,10 +145,10 @@ void testOnOffOn() {
     assert(installAll(&patches) == 0);
     assert(patchesAreIn() && spansStaged());
     assert(patches.reader_entry.active && patches.site_count == 3);
-    assert(installs == 7 && stagings == 3);
+    assert(installs == 6 && stagings == 2);
     // A second request while they are in is refused and changes nothing.
     assert(installAll(&patches) != 0);
-    assert(patchesAreIn() && installs == 7);
+    assert(patchesAreIn() && installs == 6);
 
     assert(removeSignaturePatches(&ro, &patches) == 0);
     assert(codeIsNative() && spansStaged());
@@ -155,7 +159,7 @@ void testOnOffOn() {
     // The spans are used again, not staged again.
     assert(installAll(&patches) == 0);
     assert(patchesAreIn() && spansStaged());
-    assert(installs == 11 && stagings == 3);
+    assert(installs == 10 && stagings == 2);
     assert(removeSignaturePatches(&ro, &patches) == 0);
     assert(codeIsNative());
 }
@@ -180,7 +184,7 @@ void testOtherCode() {
 }
 
 void testFailedCalls() {
-    for (size_t failing = 0; failing < 7; failing++) {
+    for (size_t failing = 0; failing < 6; failing++) {
         reset();
         fail_install_at = failing;
         SignaturePatches patches = {};
@@ -189,8 +193,8 @@ void testFailedCalls() {
         assert(!patches.reader_entry.active && patches.site_count == 0);
         // Once the entry branch was tried a thread may be in the spans, so
         // they stay; before that they are taken back.
-        if (failing == 6)
-            assert(spansStaged() && patches.reader_span_count == 3);
+        if (failing == 5)
+            assert(spansStaged() && patches.reader_span_count == 2);
         else
             assert(spansEmpty() && patches.reader_span_count == 0 &&
                    records.empty());

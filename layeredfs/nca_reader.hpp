@@ -19,10 +19,6 @@ constexpr uint32_t NcaSwitch2Attributes = 1;
 /// reader of the Switch 1 format leaves it 0.
 constexpr size_t NcaReaderPlatformOffset = 3;
 
-/// The instruction HEN puts at the start of FS's function while signature
-/// patches are on: B to the hook's gateway, 0x170 bytes on.
-constexpr uint32_t NcaReaderEntryBranch = 0x1400005c;
-
 /// Loader opens a Switch 2 game's code as Switch 2 content. For a Switch 2
 /// game that is stored in the Switch 1 format, that fails. When it does,
 /// this opens the NCA as Switch 1 content instead and marks the reader as
